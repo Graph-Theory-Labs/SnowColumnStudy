@@ -1,0 +1,126 @@
+{
+ "format": "snowblock-terrain-2",
+ "source": "the Mt. Rainier Avalanche Simulator's terrain (v0), as baked there, stored smaller here",
+ "grid": {
+  "nx": 3062,
+  "ny": 3052,
+  "dx": 10.0,
+  "left": 579266.3015635555,
+  "top": 5204891.378066985,
+  "crs": "EPSG:32610",
+  "rows": "north to south"
+ },
+ "overview": {
+  "file": "overview.bin.gz",
+  "nx": 1531,
+  "ny": 1526,
+  "dx": 20.0,
+  "coding": "planar",
+  "step": 0.25,
+  "base": 1973,
+  "planes": 2
+ },
+ "far": {
+  "file": "far.bin.gz",
+  "nx": 556,
+  "ny": 556,
+  "dx": 180.0,
+  "u0": -34695.0,
+  "v0": -34685.0,
+  "coding": "planar",
+  "step": 1.0,
+  "base": 0,
+  "planes": 2
+ },
+ "landcover": {
+  "file": "landcover.bin.gz",
+  "nx": 1531,
+  "ny": 1526,
+  "planes": [
+   "canopy cover, 0 to 1",
+   "tree height, 0 to 50 m"
+  ],
+  "coding": "two uint8 planes on the overview grid"
+ },
+ "near": {
+  "n": 512,
+  "dx": 10.0,
+  "coding": "planar",
+  "step": 0.01,
+  "sites": {
+   "edith": {
+    "row0": 1840,
+    "col0": 1366,
+    "site_row": 2095.5,
+    "site_col": 1622.5,
+    "ground_m": 1787.1610107421875,
+    "model_height_m": 1787.1610107421875,
+    "base": 108051,
+    "planes": 3,
+    "forest": {
+     "file": "forest-edith.bin.gz",
+     "row0": 917,
+     "col0": 680,
+     "nx": 263,
+     "ny": 263
+    }
+   },
+   "paradise": {
+    "row0": 2056,
+    "col0": 1377,
+    "site_row": 2311.760774472449,
+    "site_col": 1632.7736929144128,
+    "ground_m": 1570.2232666015625,
+    "model_height_m": 1570.0,
+    "base": 99293,
+    "planes": 3,
+    "forest": {
+     "file": "forest-paradise.bin.gz",
+     "row0": 1025,
+     "col0": 685,
+     "nx": 263,
+     "ny": 263
+    }
+   },
+   "crown": {
+    "row0": 1342,
+    "col0": 1380,
+    "site_row": 1597.8762886590325,
+    "site_col": 1636.4536082476145,
+    "ground_m": 3799.60546875,
+    "model_height_m": 3800.0927734375,
+    "base": 222781,
+    "planes": 3,
+    "forest": {
+     "file": "forest-crown.bin.gz",
+     "row0": 668,
+     "col0": 687,
+     "nx": 263,
+     "ny": 263
+    }
+   },
+   "made": {
+    "row0": 1780,
+    "col0": 1115,
+    "site_row": 2035.6485714280977,
+    "site_col": 1371.2542857144376,
+    "ground_m": 1742.607666015625,
+    "model_height_m": 1729.9774169921875,
+    "base": 119696,
+    "planes": 3,
+    "forest": {
+     "file": "forest-made.bin.gz",
+     "row0": 887,
+     "col0": 554,
+     "nx": 263,
+     "ny": 263
+    }
+   }
+  }
+ },
+ "credits": [
+  "Terrain: USGS 3D Elevation Program, 1/3 arc-second, resampled to 10 m (public domain); the 5 m winter surface is built from WA DNR lidar (Rainier Wali 2022).",
+  "Distant terrain: Copernicus DEM GLO-30 (produced using Copernicus WorldDEM-30, (c) DLR e.V. 2010-2014 and (c) Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA).",
+  "Forest: canopy cover and tree height from ESA WorldCover 2021 and Meta and WRI's global canopy height (both CC BY 4.0)."
+ ]
+}

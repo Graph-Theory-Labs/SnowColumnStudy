@@ -1,0 +1,35 @@
+{
+ "made_by": "web/snowblock/live/bake_live.py",
+ "hours": 6000,
+ "nout": 32,
+ "variants": [
+  {
+   "id": "crown-x2",
+   "settings": {
+    "precip_scale": 2.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "crown-x3",
+   "settings": {
+    "precip_scale": 3.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "crown-drift",
+   "settings": {
+    "drift_share": 1.0
+   }
+  },
+  {
+   "id": "hoar",
+   "settings": {
+    "hoar": 1.0,
+    "drift_share": 0.0
+   }
+  }
+ ],
+ "bytes": 3072000
+}

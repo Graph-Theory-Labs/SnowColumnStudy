@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Snow Column Demonstration</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="loading">
+<canvas id="view" aria-label="A block of snow cut in a pit on the slope it was modelled on, built layer by layer by the study's snow model"></canvas>
+<div id="labels"></div>
+<div id="loader" role="status" aria-live="polite">
+  <div class="card">
+    <p class="what">Loading the Snow Column Demonstration</p>
+    <div class="bar indet" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="sum">Starting</p>
+    <ul></ul>
+  </div>
+</div>
+
+<header id="title">
+  <h1>Snow Column Demonstration</h1>
+</header>
+
+<aside id="readout">
+  <p id="when"></p>
+  <p id="weather"></p>
+  <p id="pack"></p>
+  <p id="weak"></p>
+  <p id="layer"></p>
+  <p id="note"></p>
+  <p id="bg"></p>
+</aside>
+
+<section id="panel">
+  <button id="drawer" type="button" aria-expanded="true" aria-controls="panel" aria-label="Hide the controls" title="Hide the controls"><span></span></button>
+  <div class="row" id="main-row">
+    <button id="play" type="button">Play</button>
+    <label>Speed
+      <select id="speed">
+        <option value="6">6 hours a second</option>
+        <option value="12" selected>half a day a second</option>
+        <option value="24">a day a second</option>
+        <option value="72">3 days a second</option>
+        <option value="168">a week a second</option>
+      </select>
+    </label>
+    <label>Case <select id="cond"></select></label>
+    <label>View
+      <select id="mode">
+        <option value="0">Snow</option>
+        <option value="1">Layer kinds</option>
+        <option value="2">Strength margin</option>
+      </select>
+    </label>
+    <label><input id="labels-on" type="checkbox" checked> Labels</label>
+  </div>
+  <div class="row live" id="live-row" hidden>
+    <label>Air <input id="lv-t" type="range" min="-4" max="4" step="0.5" value="0"> <span id="lv-t-out">+0 °C</span></label>
+    <label>Snowfall <input id="lv-p" type="range" min="0.25" max="3" step="0.05" value="1"> <span id="lv-p-out">× 1.00</span></label>
+    <label><input id="lv-facets" type="checkbox" checked> Facets grow</label>
+    <label><input id="lv-pack" type="checkbox" checked> Wind packs the surface</label>
+    <label><input id="lv-calm" type="checkbox"> Snow falls as in calm air</label>
+    <label id="lv-winter-wrap" hidden>Winter <select id="lv-winter"></select></label>
+    <label id="lv-drift-wrap" hidden>Wind-moved snow <input id="lv-drift" type="range" min="0" max="1" step="0.05" value="0"> <span id="lv-drift-out">none (as the study runs it)</span></label>
+    <label id="lv-aspect-wrap" hidden>Slope faces <select id="lv-aspect"></select></label>
+    <label id="lv-wind-wrap" hidden><input id="lv-wind" type="checkbox"> Wind loading</label>
+    <label><input id="lv-grow" type="checkbox"> Surface hoar grows</label>
+    <span id="lv-status"></span>
+  </div>
+  <canvas id="chart" aria-label="The model's lowest natural and skier index through the weeks, with snowfall and rain"></canvas>
+  <input id="scrub" type="range" min="0" max="0" value="0" step="1" aria-label="Hour">
+  <div class="row test">
+    <label>Load
+      <select id="load">
+        <option value="weight">Weight on top</option>
+        <option value="skier">A skier</option>
+        <option value="remote">A skier on flat ground below</option>
+      </select>
+    </label>
+    <button id="test" type="button">Run the load test</button>
+    <button id="card-toggle" type="button">Report card</button>
+    <a id="course-link" href="./">Course</a>
+    <a id="credits" href="about.txt" target="_blank" rel="noopener">Data</a>
+    <span id="result"></span>
+  </div>
+  <div id="legend"></div>
+</section>
+
+<aside id="card" aria-label="How the snow model holds up">
+  <header><h2>How the snow model holds up</h2><button id="card-close" type="button" aria-label="Close">×</button></header>
+  <div id="card-body"></div>
+</aside>
+
+<div id="nogpu"><div><h2>This needs WebGPU</h2></div></div>
+<div id="lost" role="alertdialog" aria-modal="true" aria-labelledby="lost-what" aria-describedby="lost-why" hidden>
+  <div class="card">
+    <p class="what" id="lost-what">The graphics card was lost</p>
+    <p class="why" id="lost-why">The browser took it back from this page (after a driver reset, a crash, or a while in the background), so the view stopped.</p>
+    <p class="where" id="lost-where"></p>
+    <button id="lost-reload" type="button">Reload</button>
+  </div>
+</div>
+<script type="module" src="main.js"></script>
+</body>
+</html>

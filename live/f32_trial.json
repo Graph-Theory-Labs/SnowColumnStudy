@@ -1,0 +1,146 @@
+{
+ "edith": {
+  "depth_m": {
+   "max_abs_diff": 1.4231683176380017e-07,
+   "mean_abs_diff": 1.585503274818369e-08,
+   "hours_rated_differently": 0
+  },
+  "water_kg_m2": {
+   "max_abs_diff": 2.4134920963092554e-05,
+   "mean_abs_diff": 5.133899423095231e-06,
+   "hours_rated_differently": 0
+  },
+  "natural_min": {
+   "max_abs_diff": 0.00012654877519180374,
+   "mean_abs_diff": 6.3672017892487255e-06,
+   "hours_rated_differently": 0
+  },
+  "skier_min": {
+   "max_abs_diff": 2.90268650013914e-05,
+   "mean_abs_diff": 2.2607984658412565e-06,
+   "hours_rated_differently": 0
+  },
+  "natural_slab_m": {
+   "max_abs_diff": 1.0765120872502365e-07,
+   "mean_abs_diff": 9.997354396406149e-09,
+   "hours_rated_differently": 0
+  },
+  "weakest_layer_kind_differs_hours": 0,
+  "releases_float64": 1,
+  "releases_float32": 1,
+  "profiles": {
+   "16884": {
+    "layers": [
+     9,
+     9
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 5.354507606747383e-05,
+    "max_density_diff_kg_m3": 0.0003311859871928391
+   },
+   "17196": {
+    "layers": [
+     16,
+     16
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 5.354507606747383e-05,
+    "max_density_diff_kg_m3": 0.00041615916694581756
+   }
+  }
+ },
+ "paradise": {
+  "depth_m": {
+   "max_abs_diff": 0.0017294868225419258,
+   "mean_abs_diff": 8.618567507975305e-06,
+   "hours_rated_differently": 0
+  },
+  "water_kg_m2": {
+   "max_abs_diff": 0.15328649256514382,
+   "mean_abs_diff": 0.00018579453516798155,
+   "hours_rated_differently": 0
+  },
+  "weakest_layer_kind_differs_hours": 0,
+  "releases_float64": 0,
+  "releases_float32": 0,
+  "profiles": {
+   "19304": {
+    "layers": [
+     51,
+     51
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 0.0013878693824742605,
+    "max_density_diff_kg_m3": 0.001626825471362281
+   },
+   "54368": {
+    "layers": [
+     46,
+     46
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 0.005591510650423959,
+    "max_density_diff_kg_m3": 0.04348370445177352
+   },
+   "98192": {
+    "layers": [
+     36,
+     36
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 0.0010134827350127829,
+    "max_density_diff_kg_m3": 0.001969435674027409
+   },
+   "150776": {
+    "layers": [
+     55,
+     55
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 0.0007952362187091389,
+    "max_density_diff_kg_m3": 0.0021843535634502587
+   }
+  }
+ },
+ "crown": {
+  "depth_m": {
+   "max_abs_diff": 5.658801736529995e-06,
+   "mean_abs_diff": 5.067429709030466e-06,
+   "hours_rated_differently": 0
+  },
+  "water_kg_m2": {
+   "max_abs_diff": 0.0,
+   "mean_abs_diff": 0.0,
+   "hours_rated_differently": 0
+  },
+  "natural_min": {
+   "max_abs_diff": 0.0003046729224789324,
+   "mean_abs_diff": 4.659879701077272e-05,
+   "hours_rated_differently": 0
+  },
+  "skier_min": {
+   "max_abs_diff": 7.80422148906057e-05,
+   "mean_abs_diff": 2.56758060146117e-05,
+   "hours_rated_differently": 0
+  },
+  "natural_slab_m": {
+   "max_abs_diff": 0.05627272567960473,
+   "mean_abs_diff": 0.00021090787118263206,
+   "hours_rated_differently": 0
+  },
+  "weakest_layer_kind_differs_hours": 0,
+  "releases_float64": 0,
+  "releases_float32": 0,
+  "profiles": {
+   "38795": {
+    "layers": [
+     55,
+     55
+    ],
+    "kinds_same": true,
+    "max_thickness_diff_mm": 0.0027165929141759193,
+    "max_density_diff_kg_m3": 0.0016957036783651347
+   }
+  }
+ }
+}

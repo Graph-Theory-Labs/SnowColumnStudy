@@ -1,0 +1,73 @@
+{
+ "made_by": "web/snowblock/live/bake_live.py",
+ "hours": 2016,
+ "nout": 32,
+ "step_h": 24,
+ "steps": 84,
+ "lmax": 42,
+ "variants": [
+  {
+   "id": "north",
+   "settings": {
+    "aspect_deg": 0.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "south",
+   "settings": {
+    "aspect_deg": 180.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "own-aspect",
+   "settings": {
+    "aspect_deg": 104.82643127441406,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "hoar",
+   "settings": {
+    "hoar": 1.0,
+    "hoar_gain": 2.5,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "wind",
+   "settings": {
+    "wind_load": 1.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "wind-west",
+   "settings": {
+    "wind_load": 1.0,
+    "aspect_deg": 270.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "wind-south",
+   "settings": {
+    "wind_load": 1.0,
+    "aspect_deg": 180.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "all",
+   "settings": {
+    "wind_load": 1.0,
+    "hoar": 1.0,
+    "hoar_gain": 2.5,
+    "aspect_deg": 45.0,
+    "drift_share": 0.0
+   }
+  }
+ ],
+ "bytes": 2741760
+}

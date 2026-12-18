@@ -1,0 +1,57 @@
+{
+ "made_by": "web/snowblock/live/bake_live.py",
+ "hours": 2016,
+ "nout": 32,
+ "variants": [
+  {
+   "id": "colder",
+   "settings": {
+    "t_offset": -2.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "warmer",
+   "settings": {
+    "t_offset": 2.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "less",
+   "settings": {
+    "precip_scale": 0.5,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "more",
+   "settings": {
+    "precip_scale": 1.5,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "nofacets",
+   "settings": {
+    "facets": 0.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "calm",
+   "settings": {
+    "new_wind_max": 0.0,
+    "drift_share": 0.0
+   }
+  },
+  {
+   "id": "nopack",
+   "settings": {
+    "wind_pack": 0.0,
+    "drift_share": 0.0
+   }
+  }
+ ],
+ "bytes": 1806336
+}

@@ -1,0 +1,1645 @@
+{
+ "made_by": "web/snowblock/bake.py from sim/column.py (the study's layered snow model), run as sim/layer_cases.py runs its cases",
+ "local_utc_offset_h": -8,
+ "layers_max": 84,
+ "step_fields": [
+  "natural_min",
+  "natural_slab_m",
+  "natural_kind",
+  "natural_age_h",
+  "skier_min",
+  "skier_slab_m",
+  "skier_kind",
+  "released_kg_m2",
+  "released_m",
+  "t_surface_c",
+  "depth_m",
+  "water_kg_m2",
+  "t_air_c",
+  "rh",
+  "wind_m_s",
+  "sw_w_m2",
+  "lw_w_m2",
+  "snowfall_kg_m2",
+  "rain_kg_m2",
+  "drift_kg_m2",
+  "beam_w_m2",
+  "sun_east",
+  "sun_north",
+  "sun_up",
+  "wind_to_east",
+  "wind_to_north",
+  "n_layers",
+  "storm_snow_min",
+  "mid_min",
+  "old_min",
+  "measured_depth_m",
+  "measured_water_kg_m2",
+  "cloud_frac"
+ ],
+ "layer_fields": [
+  "thick_m",
+  "ice_kg_m2",
+  "water_kg_m2",
+  "temp_c",
+  "age_h",
+  "kind_and_cause"
+ ],
+ "kinds": [
+  "new snow",
+  "settled snow",
+  "wind slab",
+  "facets",
+  "wet snow",
+  "crust",
+  "old firn or ground",
+  "surface hoar"
+ ],
+ "causes": [
+  "",
+  "rain",
+  "sun",
+  "thaw",
+  "placed by hand",
+  "wind"
+ ],
+ "cases": [
+  {
+   "id": "edith",
+   "name": "A slope like Edith Creek's, Nov–Dec 2007",
+   "verdict": "hit",
+   "report": "On 18 December 2007, about 14:00, a snowshoer released a slab 25 cm thick at the top of Edith Creek Basin (1,804 m, facing east, 45 degrees) on a failure plane the investigators put at 12 days old (National Park Service).",
+   "report_depth_m": [
+    0.25,
+    0.25
+   ],
+   "report_window_h": [
+    -36,
+    12
+   ],
+   "conditions": [
+    {
+     "id": "asis",
+     "name": "As it happened",
+     "settings": {},
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "asis.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.266
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "colder",
+     "name": "2 °C colder air",
+     "settings": {
+      "t_offset": -2.0
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "colder.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 775,
+       "thick_m": 0.29
+      },
+      {
+       "step": 776,
+       "thick_m": 0.394
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "warmer",
+     "name": "2 °C warmer air",
+     "settings": {
+      "t_offset": 2.0
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "warmer.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 772,
+       "thick_m": 0.194
+      },
+      {
+       "step": 1270,
+       "thick_m": 0.64
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "less",
+     "name": "Half the snowfall",
+     "settings": {
+      "precip_scale": 0.5
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "less.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 2732256
+    },
+    {
+     "id": "more",
+     "name": "50% more snowfall",
+     "settings": {
+      "precip_scale": 1.5
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "more.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.363
+      },
+      {
+       "step": 776,
+       "thick_m": 0.556
+      },
+      {
+       "step": 1268,
+       "thick_m": 0.309
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "nofacets",
+     "name": "No facets",
+     "settings": {
+      "facets": 0.0
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "nofacets.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.266
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "calm",
+     "name": "Snow falls as in calm air",
+     "settings": {
+      "new_wind_max": 0.0
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "calm.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.264
+      },
+      {
+       "step": 776,
+       "thick_m": 0.486
+      },
+      {
+       "step": 1268,
+       "thick_m": 0.234
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "nopack",
+     "name": "No wind packing",
+     "settings": {
+      "wind_pack": 0.0
+     },
+     "site": {
+      "height_m": 1787.1610107421875,
+      "slope_deg": 48.28473663330078,
+      "faces_deg": 104.82643127441406,
+      "sky_seen": 0.7626451253890991,
+      "x": 595491.3015635555,
+      "y": 5183936.378066985
+     },
+     "sin_slope": 0.7464609410861014,
+     "cos_slope": 0.6654292324754391,
+     "skier_factor": 0.3764375402615147,
+     "file": "nopack.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.282
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "north",
+     "name": "A north-facing slope nearby",
+     "settings": {},
+     "site": {
+      "height_m": 1775.177734375,
+      "slope_deg": 39.490989685058594,
+      "faces_deg": 344.9817810058594,
+      "sky_seen": 0.7423109412193298,
+      "x": 592951.3015635555,
+      "y": 5183766.378066985
+     },
+     "sin_slope": 0.6359568669915063,
+     "cos_slope": 0.7717246032920989,
+     "skier_factor": 0.38400302108400475,
+     "file": "north.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 774,
+       "thick_m": 0.317
+      }
+     ],
+     "bytes": 2732256
+    },
+    {
+     "id": "south",
+     "name": "A south-facing slope nearby",
+     "settings": {},
+     "site": {
+      "height_m": 1817.4359130859375,
+      "slope_deg": 35.554962158203125,
+      "faces_deg": 161.70449829101562,
+      "sky_seen": 0.897847592830658,
+      "x": 595411.3015635555,
+      "y": 5183896.378066985
+     },
+     "sin_slope": 0.5814836455115474,
+     "cos_slope": 0.8135580925801187,
+     "skier_factor": 0.3848959226223693,
+     "file": "south.bin.gz",
+     "start_utc": "2007-11-01T00:00",
+     "steps": 1272,
+     "step_h": 1,
+     "mark_step": 1150,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 775,
+       "thick_m": 0.329
+      }
+     ],
+     "bytes": 2732256
+    }
+   ]
+  },
+  {
+   "id": "paradise",
+   "name": "Paradise's snow pillow, 19 winters",
+   "verdict": "close",
+   "report": "Paradise SNOTEL 679 (1,570 m, flat ground): the station's measured snow depth and snow water, at the start of each day (USDA NRCS).",
+   "conditions": [
+    {
+     "id": "paradise-2006",
+     "name": "Winter 2006–07",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2006.bin.gz",
+     "start_utc": "2006-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2007",
+     "name": "Winter 2007–08",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2007.bin.gz",
+     "start_utc": "2007-10-01T08:00",
+     "steps": 366,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 786168
+    },
+    {
+     "id": "paradise-2008",
+     "name": "Winter 2008–09",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2008.bin.gz",
+     "start_utc": "2008-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2009",
+     "name": "Winter 2009–10",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2009.bin.gz",
+     "start_utc": "2009-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2010",
+     "name": "Winter 2010–11",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2010.bin.gz",
+     "start_utc": "2010-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2011",
+     "name": "Winter 2011–12",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2011.bin.gz",
+     "start_utc": "2011-10-01T08:00",
+     "steps": 366,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 786168
+    },
+    {
+     "id": "paradise-2012",
+     "name": "Winter 2012–13",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2012.bin.gz",
+     "start_utc": "2012-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2013",
+     "name": "Winter 2013–14",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2013.bin.gz",
+     "start_utc": "2013-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2014",
+     "name": "Winter 2014–15",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2014.bin.gz",
+     "start_utc": "2014-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2015",
+     "name": "Winter 2015–16",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2015.bin.gz",
+     "start_utc": "2015-10-01T08:00",
+     "steps": 366,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 786168
+    },
+    {
+     "id": "paradise-2016",
+     "name": "Winter 2016–17",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2016.bin.gz",
+     "start_utc": "2016-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2017",
+     "name": "Winter 2017–18",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2017.bin.gz",
+     "start_utc": "2017-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2018",
+     "name": "Winter 2018–19",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2018.bin.gz",
+     "start_utc": "2018-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2019",
+     "name": "Winter 2019–20",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2019.bin.gz",
+     "start_utc": "2019-10-01T08:00",
+     "steps": 366,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 786168
+    },
+    {
+     "id": "paradise-2020",
+     "name": "Winter 2020–21",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2020.bin.gz",
+     "start_utc": "2020-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2021",
+     "name": "Winter 2021–22",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2021.bin.gz",
+     "start_utc": "2021-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2022",
+     "name": "Winter 2022–23",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2022.bin.gz",
+     "start_utc": "2022-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    },
+    {
+     "id": "paradise-2023",
+     "name": "Winter 2023–24",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2023.bin.gz",
+     "start_utc": "2023-10-01T08:00",
+     "steps": 366,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 786168
+    },
+    {
+     "id": "paradise-2024",
+     "name": "Winter 2024–25",
+     "settings": {},
+     "site": {
+      "height_m": 1570.0,
+      "slope_deg": 0.0,
+      "faces_deg": 180.0,
+      "sky_seen": 0.9795657396316528,
+      "x": 595594.0384926996,
+      "y": 5181773.77032226
+     },
+     "sin_slope": 0.0,
+     "cos_slope": 1.0,
+     "skier_factor": 0.0,
+     "file": "paradise-2024.bin.gz",
+     "start_utc": "2024-10-01T08:00",
+     "steps": 365,
+     "step_h": 24,
+     "mark_step": -1,
+     "measured": true,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 784020
+    }
+   ]
+  },
+  {
+   "id": "crown",
+   "name": "The Ingraham Direct crown, June 2010",
+   "verdict": "miss",
+   "report": "On 5 June 2010 a slab 1 to 2 m deep released from about 3,800 m on the Ingraham Direct, at 04:35 by the seismic record (reported to rangers at 04:45) (National Park Service).",
+   "report_depth_m": [
+    1.0,
+    2.0
+   ],
+   "report_window_h": [
+    -48,
+    24
+   ],
+   "conditions": [
+    {
+     "id": "crown",
+     "name": "As built",
+     "settings": {},
+     "site": {
+      "height_m": 3800.0927734375,
+      "slope_deg": 42.32711410522461,
+      "faces_deg": 79.81419372558594,
+      "sky_seen": 0.8398337364196777,
+      "release_area": 4584,
+      "x": 595630.8376460316,
+      "y": 5188912.615180395
+     },
+     "sin_slope": 0.6733624540633896,
+     "cos_slope": 0.7393125221837715,
+     "skier_factor": 0.3823991044921033,
+     "file": "crown.bin.gz",
+     "start_utc": "2010-05-20T00:00",
+     "steps": 456,
+     "step_h": 1,
+     "mark_step": 395,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 979488
+    },
+    {
+     "id": "crown-x2",
+     "name": "Twice the snowfall",
+     "settings": {
+      "precip_scale": 2.0
+     },
+     "site": {
+      "height_m": 3800.0927734375,
+      "slope_deg": 42.32711410522461,
+      "faces_deg": 79.81419372558594,
+      "sky_seen": 0.8398337364196777,
+      "release_area": 4584,
+      "x": 595630.8376460316,
+      "y": 5188912.615180395
+     },
+     "sin_slope": 0.6733624540633896,
+     "cos_slope": 0.7393125221837715,
+     "skier_factor": 0.3823991044921033,
+     "file": "crown-x2.bin.gz",
+     "start_utc": "2010-05-20T00:00",
+     "steps": 456,
+     "step_h": 1,
+     "mark_step": 395,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 211,
+       "thick_m": 0.663
+      }
+     ],
+     "bytes": 979488
+    },
+    {
+     "id": "crown-x3",
+     "name": "Three times the snowfall",
+     "settings": {
+      "precip_scale": 3.0
+     },
+     "site": {
+      "height_m": 3800.0927734375,
+      "slope_deg": 42.32711410522461,
+      "faces_deg": 79.81419372558594,
+      "sky_seen": 0.8398337364196777,
+      "release_area": 4584,
+      "x": 595630.8376460316,
+      "y": 5188912.615180395
+     },
+     "sin_slope": 0.6733624540633896,
+     "cos_slope": 0.7393125221837715,
+     "skier_factor": 0.3823991044921033,
+     "file": "crown-x3.bin.gz",
+     "start_utc": "2010-05-20T00:00",
+     "steps": 456,
+     "step_h": 1,
+     "mark_step": 395,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [
+      {
+       "step": 66,
+       "thick_m": 0.554
+      },
+      {
+       "step": 207,
+       "thick_m": 0.707
+      },
+      {
+       "step": 336,
+       "thick_m": 0.939
+      }
+     ],
+     "bytes": 979488
+    },
+    {
+     "id": "crown-drift",
+     "name": "All of the wind-moved snow",
+     "settings": {
+      "wind_moved_snow": 1.0
+     },
+     "site": {
+      "height_m": 3800.0927734375,
+      "slope_deg": 42.32711410522461,
+      "faces_deg": 79.81419372558594,
+      "sky_seen": 0.8398337364196777,
+      "release_area": 4584,
+      "x": 595630.8376460316,
+      "y": 5188912.615180395
+     },
+     "sin_slope": 0.6733624540633896,
+     "cos_slope": 0.7393125221837715,
+     "skier_factor": 0.3823991044921033,
+     "file": "crown-drift.bin.gz",
+     "start_utc": "2010-05-20T00:00",
+     "steps": 456,
+     "step_h": 1,
+     "mark_step": 395,
+     "measured": false,
+     "params": {
+      "slab_min_m": 0.1,
+      "wet_strength": 0.235,
+      "index_mass": 800.0,
+      "skier_load": 500.0,
+      "norm_load": 1.0,
+      "dense_scale": 0.65,
+      "sinter_from_d": 3.0,
+      "sinter_to_d": 7.0,
+      "ski_pen": 1.0,
+      "contrast": 25.0,
+      "facet_load": 1.0,
+      "facet_cap": 1.0,
+      "sn_release": 1.0
+     },
+     "released": [],
+     "bytes": 979488
+    }
+   ]
+  }
+ ],
+ "report_card": {
+  "sources": "out/sim/check-column.json, layers-paradise-lw.json, stake-check-lw.json, layers-edith-2007-lw.json, layers-crown-2010-lw.json; the avalanche-record ranks from sim/README.md, 'The longwave pairing fixed'; surface hoar from check-column-hoar3.json and hoar2-edith-2007.json",
+  "exact": [
+   {
+    "name": "Heat flowing into the snow",
+    "model": "within 0.07 °C of the exact answer",
+    "against": "a 10 °C drop at the surface, after a day, top 0.6 m (error-function solution)",
+    "verdict": "pass"
+   },
+   {
+    "name": "A freezing front in wet snow",
+    "model": "0.565 m",
+    "against": "0.566 m after 5 days (Neumann's solution)",
+    "verdict": "pass"
+   },
+   {
+    "name": "Energy and water kept",
+    "model": "2e-12 of the energy and 1e-15 of the water unaccounted",
+    "against": "60 days of made-up snow, rain, sun and thaws",
+    "verdict": "pass"
+   },
+   {
+    "name": "Three harsh made-up years",
+    "model": "no bad value in 26,280 hours; 50 to 917 kg/m³",
+    "against": "wind stripping and adding snow on a 40° slope",
+    "verdict": "pass"
+   },
+   {
+    "name": "Settling",
+    "model": "216 kg/m³",
+    "against": "215 kg/m³: a 100 kg/m³ layer under 160 kg/m² for 48 h, the law integrated finely",
+    "verdict": "pass"
+   },
+   {
+    "name": "Stability by hand",
+    "model": "natural 0.6328, skier 0.3970",
+    "against": "0.6328 and 0.3970 worked by hand: 0.5 m slab on new snow at 38°",
+    "verdict": "pass"
+   },
+   {
+    "name": "Deep facets",
+    "model": "the same index as by hand under 500, 760 and 1,100 kg/m²",
+    "against": "and level once the slab is heavier than the strength law's data",
+    "verdict": "pass"
+   },
+   {
+    "name": "The sun",
+    "model": "noon heights within 0.13°; a June day's energy 41.71 MJ/m²",
+    "against": "41.70 MJ/m² at the top of the air",
+    "verdict": "pass"
+   },
+   {
+    "name": "A rain crust",
+    "model": "forms, made by rain, 0.25 m down",
+    "against": "under exactly the new snow that fell after it (0.25 m)",
+    "verdict": "pass"
+   },
+   {
+    "name": "Surface hoar (a rule left off)",
+    "model": "grows on a clear, calm, humid night and not in wind, saturated or warm air; sun, melt, rain and wind take it; 2 cm of snow buries it; natural index 2.9021, skier 0.8216 by its strength law",
+    "against": "made-up weather; 2.9021 and 0.8216 worked by hand (Lehning and others 2004)",
+    "verdict": "pass"
+   }
+  ],
+  "measured": [
+   {
+    "name": "Settling and density",
+    "case": "paradise",
+    "model": "384 kg/m³; depth +0.17 m",
+    "against": "398 kg/m³ measured, December to March, 19 winters (Paradise's pillow and depth sensor)",
+    "verdict": "close"
+   },
+   {
+    "name": "Spring melt",
+    "case": "paradise",
+    "model": "loses 82% of what the pillow loses; snow gone 7 days late on average",
+    "against": "Paradise's pillow, melt season, 18 winters",
+    "verdict": "too slow"
+   },
+   {
+    "name": "Water on 1 April",
+    "case": "paradise",
+    "model": "97% of the pillow's (r 0.80)",
+    "against": "not a test: the snowfall correction was set partly on this pillow",
+    "verdict": "fitted"
+   },
+   {
+    "name": "Winter snow up high",
+    "model": "measured over model 0.99; year to year r 0.09",
+    "against": "30 stake-winters above 2,500 m on the Nisqually and Emmons glaciers, 2010–2016 (Park Service)",
+    "verdict": "mean only"
+   },
+   {
+    "name": "Summer melt up high",
+    "model": "the model's surface melts 1.0 to 1.8 m and, read as a stake, loses 0.1 to 1.0 m",
+    "against": "the stakes above 2,500 m lose 2.1 to 3.0 m of water a summer",
+    "verdict": "too little"
+   },
+   {
+    "name": "Wind-moved snow",
+    "model": "strips 2.1 m of water a winter at the Muir Snowfield and 2.4 m at Ingraham Flats",
+    "against": "the open stakes above 2,500 m hold the snowfall alone, within 0.25 m",
+    "verdict": "failed"
+   },
+   {
+    "name": "Edith Creek, 18 Dec 2007",
+    "case": "edith",
+    "model": "facets 14 days old on a crust, about 21 cm down; skier index under 1 the three days before (low 0.42)",
+    "against": "a slab 25 cm thick on a failure plane 12 days old (Park Service)",
+    "verdict": "hit"
+   },
+   {
+    "name": "Surface hoar on that crust (a rule left off)",
+    "case": "edith",
+    "model": "grows hoar on the crust on 6 to 8 December, at most 0.054 kg/m² (crystals of 1.8 mm), and the wind takes it on the 8th; none is kept, so my model doesn't grow it here",
+    "against": "the investigators suspected buried surface hoar on the rain crust (Park Service)",
+    "verdict": "failed"
+   },
+   {
+    "name": "Ingraham Direct, 5 June 2010",
+    "case": "crown",
+    "model": "natural index 3.66 at the hour, weakest 84 cm down; no layer a skier could set off. With twice the snowfall: 1 slab (0.66 m), none on 5 June; with three times: 3 slabs (0.55 m, 0.71 m, 0.94 m), none on 5 June; with all the wind-moved snow: nothing released",
+    "against": "a slab 1 to 2 m deep (Park Service)",
+    "verdict": "miss"
+   },
+   {
+    "name": "Against avalanche records",
+    "model": "the layered index ranks the radar deposits at 0.62 and the seismic storm days at 0.60, and adds nothing once snowfall is known; old layers at chance (0.54, 0.52)",
+    "against": "snowfall alone ranks them at 0.67 and 0.62 (chance 0.5): 115 radar deposits and 1,806 seismic signals, November to March",
+    "verdict": "adds nothing"
+   },
+   {
+    "name": "How often a skier could set it off",
+    "model": "skier index under 1 on about 81 days a year at a typical slope above 3,000 m",
+    "against": "too often to read at its field value",
+    "verdict": "too often"
+   }
+  ]
+ }
+}

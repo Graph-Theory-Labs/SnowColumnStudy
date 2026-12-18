@@ -1,0 +1,20 @@
+{
+ "made_by": "web/snowblock/live/bake_live.py",
+ "hours": 8760,
+ "nout": 32,
+ "step_h": 24,
+ "steps": 365,
+ "lmax": 67,
+ "variants": [
+  {
+   "id": "hoar",
+   "settings": {
+    "hoar": 1.0,
+    "release": 0.0,
+    "drift_share": 0.0
+   },
+   "hoar_layers_kept": 406
+  }
+ ],
+ "bytes": 1708200
+}

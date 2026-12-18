@@ -1,0 +1,14 @@
+# What stays out of the repo.
+# The build: build.sh writes dist/, which the checks serve.
+dist/
+# The hosted copy, served at /snowcolumn/, written by site.sh from dist/.
+site/
+
+# The checks' screenshots, remade by running the checks. Kept: checks/reference.json (bake.py's numbers the
+# load test is checked against).
+checks/out*/
+
+__pycache__/
+*.pyc
+node_modules/
+.DS_Store

@@ -1,0 +1,104 @@
+{
+ "made_by": "web/snowblock/live/bake_made.py",
+ "nout": 32,
+ "lmax": 41,
+ "step_h": 24,
+ "winters": [
+  {
+   "id": "storms",
+   "hours": 288,
+   "steps": 12
+  },
+  {
+   "id": "facets",
+   "hours": 528,
+   "steps": 22
+  },
+  {
+   "id": "rain",
+   "hours": 264,
+   "steps": 11
+  },
+  {
+   "id": "spring",
+   "hours": 360,
+   "steps": 15
+  },
+  {
+   "id": "week-cold",
+   "hours": 432,
+   "steps": 18
+  },
+  {
+   "id": "week-calm",
+   "hours": 312,
+   "steps": 13
+  },
+  {
+   "id": "week-rain",
+   "hours": 264,
+   "steps": 11
+  },
+  {
+   "id": "week-sun",
+   "hours": 336,
+   "steps": 14
+  },
+  {
+   "id": "wind-lee",
+   "hours": 504,
+   "steps": 21
+  },
+  {
+   "id": "wind-across",
+   "hours": 504,
+   "steps": 21
+  },
+  {
+   "id": "wind-into",
+   "hours": 504,
+   "steps": 21
+  },
+  {
+   "id": "face-north",
+   "hours": 336,
+   "steps": 14
+  },
+  {
+   "id": "face-south",
+   "hours": 336,
+   "steps": 14
+  },
+  {
+   "id": "one-storm",
+   "hours": 504,
+   "steps": 21
+  },
+  {
+   "id": "norain",
+   "hours": 168,
+   "steps": 7
+  },
+  {
+   "id": "final-west",
+   "hours": 864,
+   "steps": 36
+  },
+  {
+   "id": "final-south",
+   "hours": 864,
+   "steps": 36
+  },
+  {
+   "id": "final-east",
+   "hours": 864,
+   "steps": 36
+  },
+  {
+   "id": "buried",
+   "hours": 768,
+   "steps": 32
+  }
+ ],
+ "bytes": 1521000
+}

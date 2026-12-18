@@ -1,0 +1,37 @@
+{
+ "made_by": "web/snowblock/live/bake_live.py",
+ "hours": 2016,
+ "nout": 32,
+ "step_h": 1,
+ "steps": 2016,
+ "lmax": 29,
+ "variants": [
+  {
+   "id": "hoar",
+   "settings": {
+    "hoar": 1.0,
+    "drift_share": 0.0
+   },
+   "hoar_layers_kept": 0
+  },
+  {
+   "id": "placed-6dec",
+   "settings": {
+    "hoar_place_mm": 5.0,
+    "hoar_place_h": 1599.0,
+    "drift_share": 0.0
+   },
+   "hoar_layers_kept": 408
+  },
+  {
+   "id": "placed-14dec",
+   "settings": {
+    "hoar_place_mm": 5.0,
+    "hoar_place_h": 1788.0,
+    "drift_share": 0.0
+   },
+   "hoar_layers_kept": 0
+  }
+ ],
+ "bytes": 4983552
+}
