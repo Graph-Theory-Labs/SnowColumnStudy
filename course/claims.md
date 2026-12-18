@@ -1,7 +1,6 @@
 # Claims sheet
 
-Every sentence in the course that states a fact, with where it comes from. The sheet is for
-the avalanche educator who will review the course before it goes public. The course itself is
+Every sentence in the course that states a fact, with where it comes from. The course itself is
 described in [`README.md`](README.md).
 
 ## How to read it

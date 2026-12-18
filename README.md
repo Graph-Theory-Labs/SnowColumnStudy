@@ -261,13 +261,6 @@ The full credits are in [`public/about.txt`](public/about.txt), which the page l
 "Data". They cover NOAA NARR weather, NRCS SNOTEL at Paradise, National Park Service accident
 accounts, USGS 3DEP, Copernicus WorldDEM-30, ESA WorldCover, and Meta/WRI canopy height.
 
-Before listing the page publicly:
-
-- The Edith Creek account is hosted by the Northwest Avalanche Center under non-commercial
-  terms; the narrative itself is the Park Service's.
-- The page names two fatal accidents by place and date (Edith Creek, 18 Dec 2007; Ingraham
-  Direct, 5 Jun 2010). It doesn't yet link the official reports.
-
 ## License
 
 The code is under the [MIT License](LICENSE). The licence doesn't cover material that belongs

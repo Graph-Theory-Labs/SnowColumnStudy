@@ -139,7 +139,8 @@ entries quoted in `claims.md`.
 - Lesson 15, which moves to a real slope, is planned but not built.
 - Three other pieces aren't built yet: the before-and-after questions, the
   warm-ups, and "read the block".
-- An avalanche educator is to review `claims.md` before release.
+- This is a portfolio demo. No avalanche professional has reviewed the course, and it doesn't
+  replace hands-on avalanche training.
 - **Open bug:** on an iPhone, the final challenge's second slope once stuck on "Reading the
   slope…". A race found while looking into it was fixed, and the button now offers "Try
   again" after 20 s. The cause on the phone isn't confirmed, because phone GPUs aren't covered
