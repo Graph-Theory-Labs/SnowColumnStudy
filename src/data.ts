@@ -1,5 +1,5 @@
-// The snow model's baked runs (bake.py): a manifest of cases and their conditions, the report card, and per
-// condition every step's diagnostics, weather and measurements and its layer stack.
+// Baked runs from bake.py: the manifest of cases, the report card, and each run's diagnostics, weather, measurements
+// and layers.
 
 import { loader } from "./loading";
 
@@ -44,10 +44,10 @@ export interface Manifest {
   kinds: string[];
   causes: string[];
   cases: Case[];
-  report_card: { sources: string; exact: CardRow[]; measured: CardRow[] };
+  report_card: { exact: CardRow[]; measured: CardRow[] };
 }
 
-/** One condition's run. Layers are stored from the snow surface down, ending with the first base layer. */
+/** One run. Layers are stored from the surface down to the first base layer. */
 export class Run {
   readonly nf: number;
   readonly steps: number;
@@ -122,8 +122,8 @@ const PACIFIC = new Intl.DateTimeFormat("en-GB", {
   timeZone: "America/Los_Angeles", weekday: "short", day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23",
 });
 
-/** Mount Rainier's local time of step s, summer time included: "Tue 18 Dec 2007, 14:00", or the date alone for daily steps
- * (a daily step is the station's day, which starts at 08 UTC). */
+/** Rainier's local time at step s, with daylight saving: "Tue 18 Dec 2007, 14:00", or the date alone for daily steps
+ * (which start at 08 UTC). */
 export function localTime(_m: Manifest, c: Condition, s: number): string {
   const t = Date.parse(c.start_utc + ":00Z") + s * c.step_h * 3600e3;
   const p = Object.fromEntries(PACIFIC.formatToParts(new Date(t)).map((x) => [x.type, x.value]));

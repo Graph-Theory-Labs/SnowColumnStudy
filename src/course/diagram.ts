@@ -1,5 +1,4 @@
-// The course's layer diagram: the block's snow by depth in the layer-kind colours, beside the block, with the parts a
-// lesson names (the slab, the weak layer, the bed surface) bracketed beside it.
+// The layer diagram beside the block: snow by depth in the layer colours, with the parts a lesson names bracketed.
 import { KIND_COLOURS } from "../labels";
 import { isUS } from "./units";
 
@@ -43,7 +42,7 @@ export function ageText(h0: number, h1: number): string {
   return a === b ? `${a} day${a === 1 ? "" : "s"}` : `${a}–${b} days`;
 }
 
-/** Neighbouring layers of the same kind (and the same cause, for crusts and wind-laid snow) as one run. */
+/** Merge neighbouring layers of the same kind (and cause, for crusts and wind-laid snow) into runs. */
 export function runsOf(layers: CourseLayer[], name: (kind: number, cause: number) => string): LayerRun[] {
   const out: LayerRun[] = [];
   for (const l of layers) {
@@ -64,8 +63,7 @@ function colour(r: LayerRun): string {
   return r.kind === 5 ? "#2a323c" : KIND_COLOURS[r.kind] ?? "#888";
 }
 
-/** The diagram as SVG, w × h px: depth down the left (cm, or inches on US units), each run a bar with its name and age,
- * the parts bracketed. */
+/** The diagram as an SVG: a depth scale, one bar per run with its name and age, and the bracketed parts. */
 export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: Part[] }): string {
   const W = o.w;
   const H = o.h;
@@ -79,8 +77,7 @@ export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: 
   const X = { axis: brackets ? 92 : 26, s0: brackets ? 98 : 32, s1: brackets ? 132 : 70 };
   const lab = X.s1 + 10;
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The block's layers by depth" style="display:block;overflow:visible">`;
-  // the parts' names, bracketed on the left, spread so they don't overlap (worked out first: a depth's number that
-  // would sit under one is left out)
+  // part names on the left, spread so they don't overlap (done first, so depth numbers under them can be skipped)
   const want = (o.parts ?? []).map((p) => y0 + ((p.top + Math.min(p.bottom, Dm)) / 2) * k + 4);
   const nameY = want.slice();
   let below = -Infinity;
@@ -88,7 +85,7 @@ export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: 
     nameY[i] = Math.max(want[i], below + 13);
     below = nameY[i];
   }
-  // the depth scale: every 10 or 20 cm, or on US units every 2, 5, 10 or 20 inches (at most eight steps)
+  // depth scale: every 10 or 20 cm, or 2, 5, 10 or 20 inches, at most eight steps
   const us = isUS();
   const per = us ? 0.0254 : 0.01; // m per unit
   const step = us ? ([2, 5, 10, 20].find((t) => Dm / per / t <= 8) ?? 20) : Dm > 0.8 ? 20 : 10;
@@ -123,7 +120,7 @@ export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: 
     s += `<path d="M${X.s1 + 1},${l.y} L${lab - 2},${ty - 3.5}" stroke="${l.on ? "#ffd27a" : "#55677a"}" stroke-width="1"/>`;
     s += `<text x="${lab}" y="${ty}" font-size="11" fill="${l.on ? "#ffe2a6" : "#d3dde8"}" font-weight="${l.on ? 680 : 400}">${esc(l.t)}</text>`;
   }
-  // the parts, bracketed on the left of the column, at their names' places worked out above
+  // brackets on the left, at the positions worked out above
   for (const [pi, p] of (o.parts ?? []).entries()) {
     const a = y0 + p.top * k;
     const b = y0 + Math.min(p.bottom, Dm) * k;

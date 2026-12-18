@@ -1,20 +1,11 @@
-// The crack rule on the GPU (loadtest.wgsl) against the CPU (live/crack.py, via live/crack_reference.py), layer by
-// layer at some hours of the Edith Creek case.   node checks/crack_check.mjs [base]
-import { spawn } from "node:child_process";
+// The crack rule on the GPU (loadtest.wgsl) against the CPU (checks/crack_reference.json).
+//   node checks/crack_check.mjs [url]
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright";
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan", "--use-vulkan=native", "--use-angle=vulkan",
-  "--use-webgpu-adapter=default", "--ignore-gpu-blocklist", "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch, serve } from "./browser.mjs";
 const here = new URL("..", import.meta.url).pathname;
 const ref = JSON.parse(readFileSync(`${here}checks/crack_reference.json`, "utf8"));
-let base = process.argv[2];
-let server = null;
-if (!base) {
-  server = spawn("python3", ["-m", "http.server", "5215", "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-  base = "http://127.0.0.1:5215/";
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(base)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
-}
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const base = process.argv[2] ?? (await serve(5215));
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1000, height: 700 } });
 page.on("pageerror", (e) => console.log("pageerror", String(e).slice(0, 300)));
 await page.goto(base + `?cond=${ref.condition}&hour=1100&check=1&sound=0`);
@@ -41,5 +32,4 @@ console.log(`crack rule, GPU against CPU, ${rows} layer-hours: critical length w
 const ok = mismatched === 0 && worst.rc < 1e-3 && worst.rcFlat < 1e-3 && worst.prop < 5e-3 && worst.propFlat < 5e-3 && worst.a < 1e-3;
 console.log(ok ? "PASS" : "FAIL");
 await browser.close();
-server?.kill();
 process.exit(ok ? 0 : 1);

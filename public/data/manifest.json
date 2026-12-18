@@ -1504,7 +1504,6 @@
   }
  ],
  "report_card": {
-  "sources": "out/sim/check-column.json, layers-paradise-lw.json, stake-check-lw.json, layers-edith-2007-lw.json, layers-crown-2010-lw.json; the avalanche-record ranks from sim/README.md, 'The longwave pairing fixed'; surface hoar from check-column-hoar3.json and hoar2-edith-2007.json",
   "exact": [
    {
     "name": "Heat flowing into the snow",

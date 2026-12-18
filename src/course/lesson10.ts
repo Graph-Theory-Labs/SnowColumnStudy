@@ -1,9 +1,5 @@
-// Lesson 10, which way a slope faces: a slope's aspect sets how much sun it gets. In midwinter shaded slopes stay
-// cold and keep their weak layers; sunny slopes melt a crust. The blocks are two made-up winters (live/bake_made.py,
-// "face-north" and "face-south"): lesson 3's sunny week, the same weather, on this slope turned to face north and
-// south. The learner says which keeps weak facets near its surface, runs both through the week and the storm after,
-// and compares the surface each made and how a person would fare on it after the storm. Every number in the words is
-// read from the block; every fact is on the claims sheet (course/claims.md).
+// Lesson 10: which way a slope faces. Lesson 3's sunny week on a north-facing and a south-facing slope ("face-north",
+// "face-south"), compared after the next storm.
 import type { Lesson, LessonCtx } from "./course";
 import { compass } from "./lesson9";
 import { ask, field, fmt, idx, remember, startNav, type WinterCard, winterCards } from "./ui";
@@ -28,7 +24,7 @@ const got = new Map<string, Got>();
 const tried = new Map<string, string>();
 let gen = 0;
 
-/** The week (its noon before, to its last noon), then the first noon after the storm that follows it. */
+/** Hours played: the noon before the week to its last noon, then the first noon after the next storm. */
 function hours(ctx: LessonCtx) {
   const w = ctx.engine.made();
   const wk = w?.week;

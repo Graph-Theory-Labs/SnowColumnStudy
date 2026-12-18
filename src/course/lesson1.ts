@@ -1,11 +1,5 @@
-// Lesson 1, one square metre of snow: what a slab avalanche is. The camera flies from the slope down into the pit; the
-// learner says where they think a slab avalanche breaks, finds the slab, the weak layer and the bed surface on the
-// block, sees them on a drawn slope, and answers one check. Every number in the words is read from the block at the
-// lesson's hour; every fact is on the claims sheet (course/claims.md) with its source.
-//
-// The block: day 22 of the made-up winter "A cold, clear spell" (live/bake_made.py), at noon. Two storms have buried
-// facets that grew in a cold, clear week on a rain crust, so the slab, the weak layer and the bed surface are each
-// one clear thing. The words name no place and no date.
+// Lesson 1: what a slab avalanche is. The learner guesses where one breaks, then finds the slab, weak layer and bed
+// surface on the block. Uses day 22 of the made-up winter "facets", when each part is one clear layer.
 import { finishNav } from "./finish";
 import type { Lesson, LessonCtx } from "./course";
 import { type Part, runsOf } from "./diagram";
@@ -27,8 +21,8 @@ interface Found {
   bedName: string;
 }
 
-/** The slab, the weak layer and the bed surface, read off the block: the weak layer is the one the model rates weakest
- * under its own weight, the slab everything above it, the bed surface the top of the layer under it. */
+/** Read the slab, weak layer and bed surface from the block. The weak layer is the one the model rates weakest under
+ * its own weight. */
 function find(ctx: LessonCtx): Found | null {
   const e = ctx.engine;
   const L = e.layers();

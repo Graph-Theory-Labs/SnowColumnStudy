@@ -21,7 +21,7 @@ joined end to end and run from bare ground. Progress stays in the browser (`loca
 Nothing is sent anywhere.
 
 - [`course/README.md`](course/README.md) covers the decisions behind the course and each lesson.
-- [`course/claims.md`](course/claims.md) lists every factual claim with its source.
+- [`course/sources.md`](course/sources.md) lists the sources behind the lessons.
 - `?lesson=3&step=2` opens a lesson at a step. `?lesson=final` opens the challenge.
 
 ### The snow lab (`?lab`)
@@ -143,8 +143,9 @@ in its Python environment (numba, matplotlib, pyproj):
 
 The checks drive headless Chromium on the GPU through Playwright. They launch it with Vulkan
 flags, so they expect a Linux machine with a working GPU. They were written and run on an RTX
-3090. Build first. Each check serves `dist/` itself on a local port unless you pass a URL, so
-the same checks can run against the hosted copy.
+3090. Build first. The checks serve `dist/` themselves on a local port, and most also take a
+URL, so they can run against the hosted copy. `site.mjs` checks the live page unless you pass
+another URL, and `perf.mjs` always needs one.
 
 One-time setup:
 
@@ -236,7 +237,7 @@ live/                   live-run bakes, teaching rules, crack rule, float32 tria
 terrain/                terrain bake
 public/                 index.html, style.css, about.txt (credits), data/, course/ images
 checks/                 headless checks and their reference data
-course/                 course decisions and sourced claims
+course/                 notes on the course, and its sources
 ```
 
 ## Known limitations
@@ -263,12 +264,8 @@ accounts, USGS 3DEP, Copernicus WorldDEM-30, ESA WorldCover, and Meta/WRI canopy
 
 ## License
 
-The code is under the [MIT License](LICENSE). The licence doesn't cover material that belongs
-to others:
-
-- **Data:** the files in `public/data/` are built from the sources credited in
-  [`public/about.txt`](public/about.txt), and each source's terms still apply. The forest data
-  is CC BY 4.0. The distant terrain was produced using Copernicus WorldDEM-30, whose licence
-  requires its notices in `about.txt` to be passed on with the data.
-- **Quotes:** the passages quoted in [`course/claims.md`](course/claims.md) belong to their
-  publishers, mainly avalanche.org.
+The code is under the [MIT License](LICENSE). The licence doesn't cover the data in
+`public/data/`, which is built from the sources credited in
+[`public/about.txt`](public/about.txt). Each source's terms still apply. The forest data is
+CC BY 4.0. The distant terrain was produced using Copernicus WorldDEM-30, whose licence
+requires its notices in `about.txt` to be passed on with the data.

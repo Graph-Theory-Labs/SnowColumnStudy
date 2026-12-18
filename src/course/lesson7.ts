@@ -1,11 +1,6 @@
-// Lesson 7, you are the trigger: most avalanches that catch people are set off by them, and a person's weight presses
-// into the snow less and less with depth. The blocks are lesson 4's facets on their crust: first under one storm's snow
-// ("Facets under one storm", the same weather with quiet days for the second storm), then under both ("Buried
-// facets"), each at the first noon after its storms. The learner says whether a person standing on skis will crack them, then pushes
-// three ways (standing, weighting the skis, jumping: Gaume and Reuter's 780, 1,950 and 3,900 N/m along the skis, the
-// research page's person) and reads what each does to the facets, from the load test on the GPU: the load that cracks
-// them under the skis, and the load at which that crack is long enough to run. Then the same after the second storm.
-// Every number in the words is read from the block; every fact is on the claims sheet (course/claims.md).
+// Lesson 7: you are the trigger. A person stands, weights the skis and jumps (Gaume and Reuter's 780, 1,950 and 3,900
+// N/m) on facets under one storm ("one-storm") and under two ("buried"). The load test gives the load that cracks
+// them and the load at which the crack spreads.
 import type { Lesson, LessonCtx, Rated } from "./course";
 import { hoursOf } from "./lesson4";
 import { ask, cm, field, fmt, nav, startNav } from "./ui";
@@ -21,7 +16,7 @@ const PUSHES: { id: string; text: string; n: number }[] = [
 interface Facets {
   top: number; // m below the surface
   breakLine: number; // N/m that cracks them under the skis (-1: not looked at)
-  propLine: number; // N/m at which the crack is long enough to run (-1: not up to a jump)
+  propLine: number; // N/m at which the crack spreads (-1: not up to a jump)
   rc: number; // m: that length
 }
 
@@ -38,7 +33,7 @@ async function useWinter(ctx: LessonCtx, made: string): Promise<number | null> {
   return hs.after;
 }
 
-/** The facets on the crust at hour h, as the load test rates them for a person. */
+/** The facets at hour h as rated for a person's load. */
 async function facetsAt(ctx: LessonCtx, h: number): Promise<Facets | null> {
   const L = ctx.engine.layers(h);
   const R: Rated[] = await ctx.engine.rate(h);

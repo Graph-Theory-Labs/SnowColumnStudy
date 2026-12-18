@@ -1,6 +1,5 @@
-// A lesson's last buttons: back a step, the course map, and straight on to the next lesson. Both mark the lesson done
-// (course.ts's act: "done-map" and "done-next"). After lesson 14 comes the final challenge; it has no next one: its
-// button finishes the course and goes to the map.
+// The buttons that end a lesson: back, course map, next lesson. The map and next buttons both mark it done. After
+// lesson 14 comes the final challenge, which returns to the map.
 import { FINAL, FINAL_INFO, type LessonInfo, UNITS } from "./content";
 
 /** The next built lesson after lesson n (the final challenge after the last), or null. */

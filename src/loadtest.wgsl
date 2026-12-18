@@ -1,10 +1,9 @@
-// The load test: section 9 of step() in sim/column.py (the strength of each layer against the load on it), for every
-// layer of one hour's stack, with an extra weight on top and a skier's line load that the reader sets.
+// The load test: section 9 of step() in sim/column.py, run on every layer of one hour's stack with extra weight on
+// top and a skier's line load.
 //
-// One invocation per layer, the layers given from the snow surface down (index 0 = the surface layer), ending with the
-// first base layer. shearStrength() is column.shear_strength() line for line. The extra weight adds to the load on a
-// layer (its shear stress, the normal stress that strengthens it, and a facet or surface hoar layer's load-based strength); which
-// layers are rated, and which the skier index looks at, is decided by the snow alone, as the model decides it.
+// One invocation per layer, from the snow surface down (index 0) to the first base layer. The extra weight adds to a
+// layer's shear and normal stress. Which layers are rated depends on the snow alone, as in the model. shearStrength()
+// must match column.shear_strength().
 
 struct Params {
   hour: u32,
@@ -39,23 +38,22 @@ struct Params {
 @group(0) @binding(3) var<storage, read_write> crk: array<f32>;    // lmax x 8: how a crack spreads (crack.py; below)
 
 // res per layer:
-//   0: 1 where the model rates the layer
+//   0: 1 if the model rates the layer
 //   1: natural index with the extra weight on top
-//   2: skier index at the line load (-1 where the skier index does not look at the layer)
-//   3: the extra weight that brings its natural index to 1 (kg/m2; 0 if already there; -1 if none up to 4,096)
-//   4: the line load that brings its skier index to 1 (N/m; -1 where the skier index does not look at it)
-//   5: depth of its top below the snow surface (m, measured normal to the slope)
-//   6: its thickness (m)
+//   2: skier index at the line load (-1: not rated)
+//   3: extra weight that brings the natural index to 1 (kg/m2; 0 if already there; -1 if none up to 4,096)
+//   4: line load that brings the skier index to 1 (N/m; -1: not rated)
+//   5: depth of its top below the surface (m, normal to the slope)
+//   6: thickness (m)
 //   7: natural index with nothing on top
-//
-// crk per layer (the teaching rule for cracks that spread, live/crack.py; -1 where not rated):
-//   0: the critical crack length on this slope (m): a crack in the layer longer than this spreads by itself
-//   1: the line load (N/m) at which the stretch of the layer a person fails reaches it (-1: not up to max_line)
-//   2: the critical crack length on flat ground (m)
-//   3: the line load at which a person on flat ground fails as long a stretch (-1: not up to max_line)
-//   4: how far the slab drops when the layer collapses (m)
-//   5: the stretch a person (the model's skier, 500 N/m) fails on this slope (m)
-//   6: the slope a slab on this layer slides on once it is broken (deg)
+// crk per layer (live/crack.py; -1: not rated):
+//   0: critical crack length on this slope (m)
+//   1: line load at which a person's crack reaches it (N/m; -1: not up to max_line)
+//   2: critical crack length on flat ground (m)
+//   3: line load at which a person's crack reaches it on flat ground (N/m; -1: not up to max_line)
+//   4: slab drop when the layer collapses (m)
+//   5: crack length under the model's skier, 500 N/m (m)
+//   6: slope above which a slab on the broken layer slides (deg)
 //   7: spare
 
 const NEW: u32 = 0u;
@@ -144,10 +142,10 @@ fn strengthStress(r: Rated, extra: f32) -> vec2<f32> {
   return vec2<f32>(s, tau);
 }
 
-// ---------------------------------------------------------------- cracks that spread (live/crack.py, line for line)
-// The teaching rule for a crack in a weak layer spreading under its slab (11 December 2026): the critical crack length
-// SNOWPACK computes (Gaume and others 2017, Eq. 9; Richter and others 2019), set against the stretch of the layer a
-// person fails (Gaume and Reuter 2017), and the slope a slab on a broken layer slides on. Sources in crack.py.
+// ---------------------------------------------------------------- crack propagation (live/crack.py, which lists the
+// sources)
+// Critical crack length as SNOWPACK computes it, against the length a person cracks, and the slope a slab on a broken
+// layer slides on.
 
 const NU: f32 = 0.2;
 const GS0: f32 = 0.00125;
@@ -163,7 +161,7 @@ fn grainOf(kind: u32) -> f32 {
   }
 }
 
-// the slope a slab on this layer, once broken, slides on (deg): persistent layers 30, storm snow 37
+// slope above which a slab on this broken layer slides (deg): 30 for persistent layers, 37 for storm snow
 fn slideDegOf(kind: u32) -> f32 {
   return select(37.0, 30.0, kind == FACET || kind == HOAR);
 }
@@ -211,7 +209,7 @@ fn shearPeak(psi: f32) -> f32 {
   return 0.5 * (a + b);
 }
 
-// crack.initiation_length: m along the slope a line load R (N/m) fails at depth deff below the skis
+// crack.initiation_length: m of the layer that a line load R (N/m) cracks at depth deff below the skis
 fn initiation(R: f32, deff: f32, tauP: f32, tauG: f32, psi: f32, peak: f32) -> f32 {
   if (deff <= 0.0 || R <= 0.0) {
     return 0.0;
@@ -240,7 +238,7 @@ fn initiation(R: f32, deff: f32, tauP: f32, tauG: f32, psi: f32, peak: f32) -> f
   return deff * (1.0 / tan(a1) - 1.0 / tan(a2));
 }
 
-// crack.prop_line: the least line load whose failed stretch reaches rc (N/m); -1 if not up to max_line
+// crack.prop_line: smallest line load whose crack reaches rc (N/m; -1: not up to max_line)
 fn propagationLoad(rc: f32, deff: f32, tauP: f32, tauG: f32, psi: f32) -> f32 {
   let peak = shearPeak(psi);
   if (initiation(P.max_line, deff, tauP, tauG, psi, peak) < rc) {
@@ -276,7 +274,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (i >= P.nl) {
     return;
   }
-  // how far a skier's skis sink in: 42.4 over the mean density of the top 0.3 m (measured vertically), at most 0.6 m
+  // ski penetration: 42.4 over the mean density of the top 0.3 m (measured vertically), at most 0.6 m
   var pen = 0.0;
   if (P.ski_pen > 0.0 && P.cos_s > 0.0) {
     var mm = 0.0;
@@ -307,7 +305,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   if (kind == BASE) {
     return;
   }
-  // the model rates a layer only on a slope; on flat ground the crack rule still asks whether a person collapses it
+  // the model only rates layers on a slope, but the crack rule also needs them on flat ground
   let basic = i > 0u && kind != CRUST && thick >= P.slab_min && (mass <= P.index_mass || (kind == FACET && P.facet_cap > 0.0));
   let rated = basic && P.sin_s > 0.0;
   if (!basic || (!rated && P.crack <= 0.0)) {
@@ -348,8 +346,8 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
       res[o + 4u] = max(st0.x - st0.y, 0.0) * PI * deff / (2.0 * P.skf);
     }
   }
-  // the least extra weight that brings this layer to 1: 0, then 64 steps from 1 to 4,096 kg/m2 evenly in the
-  // logarithm, then 24 halvings between the first step at or under 1 and the one before (as bake.py does it)
+  // smallest extra weight that brings this layer to 1: try 0, then 64 log-spaced steps from 1 to 4,096 kg/m2, then
+  // bisect 24 times (as in bake.py)
   var hit = -1.0;
   if (!rated) {
     crackOf(i, o, r, st0, kind, thick, mass, dz, deff, skier);
@@ -387,8 +385,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
   crackOf(i, o, r, st0, kind, thick, mass, dz, deff, skier);
 }
 
-// how a crack in this layer spreads (the teaching rule; crack.py): the slab is the snow above it, the strength and
-// the slab's own shear the model's, as the skier index takes them (on flat ground, no shear from the slab)
+// crack propagation in this layer, with the model's own strength and slab load (crack.py)
 fn crackOf(i: u32, o: u32, r: Rated, st0: vec2<f32>, kind: u32, thick: f32, mass: f32, dz: f32, deff: f32, skier: bool) {
   if (P.crack > 0.0 && skier) {
     let psi = asin(clamp(P.sin_s, 0.0, 1.0));
@@ -396,7 +393,7 @@ fn crackOf(i: u32, o: u32, r: Rated, st0: vec2<f32>, kind: u32, thick: f32, mass
     let rc = criticalLength(thick, rhoSlab, kind, r.rho, st0.x, psi);
     crk[o + 0u] = rc;
     crk[o + 1u] = propagationLoad(rc, deff, st0.x, st0.y, psi);
-    // flat ground below: no shear from the slab, and the layer's strength under the slab lying flat (its normal-load term too)
+    // flat ground: no shear from the slab, and the layer's strength under the slab lying flat
     let sFlat = shearStrength(r.rho, r.kind, r.age, r.theta, r.load * GRAV, r.load * GRAV / 1000.0, r.slab_cm * P.cos_s, r.hs_cm * P.cos_s, r.thick_cm, r.t_c);
     let rcf = criticalLength(thick, rhoSlab, kind, r.rho, sFlat, 0.0);
     crk[o + 2u] = rcf;

@@ -1,18 +1,9 @@
-// The snow model run live on the GPU (src/column.wgsl) against the study's own CPU run (live/bake_live.py), hour by hour.
-//   node checks/live_check.mjs [base]
-import { spawn } from "node:child_process";
-import { chromium } from "playwright";
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan", "--use-vulkan=native", "--use-angle=vulkan",
-  "--use-webgpu-adapter=default", "--ignore-gpu-blocklist", "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+// The model on the GPU (src/column.wgsl) against the study's CPU runs, hour by hour.
+//   node checks/live_check.mjs [url]
+import { launch, serve } from "./browser.mjs";
 const here = new URL("..", import.meta.url).pathname;
-let base = process.argv[2];
-let server = null;
-if (!base) {
-  server = spawn("python3", ["-m", "http.server", "5214", "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-  base = "http://127.0.0.1:5214/";
-  for (let i = 0; i < 50; i++) { try { if ((await fetch(base)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
-}
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const base = process.argv[2] ?? (await serve(5214));
+const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on("console", (m) => { if (m.type() === "error" || m.type() === "warning") { errors.push(m.text()); console.log("console", m.type(), m.text().slice(0, 600)); } });
@@ -37,7 +28,7 @@ for (const v of await page.evaluate(() => window.__snow.liveVariants())) {
   console.log(`  what-if ${v.id.padEnd(9)} live from 1 Oct against the baked run (setting since 2006): depth within ${(v.depth * 1000).toFixed(2)} mm; natural ${v.natural.toExponential(1)}, skier ${v.skier.toExponential(1)}; rated differently ${v.rated} h; releases ${JSON.stringify(v.releasesLive)} / ${JSON.stringify(v.releasesBaked)}`);
 }
 
-// surface hoar (the switch on, and a layer placed by hand), GPU against CPU from the same state, with the stacks
+// surface hoar, grown and placed by hand: diagnostics and stacks
 for (const name of ["edith-hoar", "paradise-2009-hoar"]) {
   const t = name.startsWith("paradise") ? { depth: 1e-2, idx: 1e-3 } : tol;
   for (const v of await page.evaluate((n) => window.__snow.liveHoar(n), name)) {
@@ -47,8 +38,7 @@ for (const name of ["edith-hoar", "paradise-2009-hoar"]) {
   }
 }
 
-// the course's made-up winters (live/bake_made.py): the spells joined in the browser and run from bare ground, GPU
-// against CPU, hour by hour, with the stacks once a day
+// the made-up winters: hourly diagnostics and daily stacks
 for (const v of await page.evaluate(() => window.__snow.liveMade())) {
   console.log(`  made-up winter ${v.id.padEnd(7)} ${v.hours} h, GPU against CPU from bare ground: ${line(v)}`);
   console.log(`    ${stk(v.stacks)}`);
@@ -86,5 +76,4 @@ for (const [which, over, winter, hour, shot] of [["paradise", {}, 2011, 170, "li
   await page.screenshot({ path: `${here}checks/out/${shot}.png` });
 }
 await browser.close();
-if (server) server.kill();
 process.exit(errors.length ? 1 : 0);

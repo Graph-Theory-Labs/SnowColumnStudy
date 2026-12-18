@@ -1,34 +1,15 @@
-// The labels on the block (src/labels.ts), in each view and case, on a desktop and a phone, with and without a load
-// test, the camera turned, and the report card open. For each: no two labels overlap; every label is on the screen
-// and clear of the page's panels; the layers' labels run in depth order; the label marked weakest is the layer the
-// readout calls weakest; the pointer on a label outlines its run and names it in the readout, and the pointer on the
-// block lights the label of the run it is on. Screenshots go to the output folder for judging by eye.
-//
-//   node checks/labels.mjs out-dir [only-cases-whose-name-has-this]
-//
-// Serves dist/ on 127.0.0.1:5214 (on an RTX 3090, with GPU flags).
+// Labels on the block, on desktop and phone, in each view and case: no overlaps, all on screen and clear of the
+// panels, in depth order, the right layer marked weakest, and pointer and tap working both ways. Saves screenshots.
+//   node checks/labels.mjs [out-dir] [name-filter]
 
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch, serve } from "./browser.mjs";
 
 const here = new URL("..", import.meta.url).pathname;
 const out = process.argv[2] ?? `${here}checks/out-labels`;
 const only = process.argv[3] ?? "";
 mkdirSync(out, { recursive: true });
-const PORT = process.env.SNOWBLOCK_PORT ?? "5214"; // another port with SNOWBLOCK_PORT=
-const server = spawn("python3", ["-m", "http.server", PORT, "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-const base = `http://127.0.0.1:${PORT}/`;
-for (let i = 0; i < 50; i++) {
-  try {
-    if ((await fetch(base)).ok) break;
-  } catch {}
-  await new Promise((r) => setTimeout(r, 100));
-}
+const base = await serve(process.env.SNOWBLOCK_PORT ?? 5214);
 
 // name, query, and what else to do before looking
 const CASES = [
@@ -36,7 +17,7 @@ const CASES = [
   ["edith-kinds", "?cond=asis&hour=1150&play=0&mode=1"],
   ["edith-margin", "?cond=asis&hour=1150&play=0&mode=2"],
   ["edith-weight", "?cond=asis&hour=1150&play=0&test=weight", { wait: 7000 }],
-  // the skier's crack now runs and releases the slab round the pit, the camera on the slope, then back on the block
+  // the skier test: the crack releases the slab, the camera goes to the slope, then back to the block
   ["edith-skier-margin", "?cond=asis&hour=1150&play=0&test=skier&mode=2", { wait: 11000 }],
   ["edith-turned", "?cond=asis&hour=1150&play=0&yaw=-55&mode=1"],
   ["edith-behind", "?cond=asis&hour=1150&play=0&yaw=150&pitch=30&mode=1"],
@@ -59,7 +40,7 @@ const CASES = [
   ["phone-weight", "?cond=asis&hour=1150&play=0&test=weight", { phone: true, wait: 7000 }],
 ];
 
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 let failures = 0;
 const fail = (name, msg) => {
   failures++;
@@ -127,14 +108,14 @@ for (const [name, q, opt = {}] of CASES) {
       if (a.left < b.right - 0.5 && a.right > b.left + 0.5 && a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5) fail(name, `"${L[i].text}" overlaps "${L[j].text}"`);
     }
   }
-  // the layers' labels, top to bottom, in depth order on each side (the slab that slid and the block it left apart)
+  // layer labels run in depth order on each side (the slid slab and the block separately)
   for (const [side, slid] of [[-1, false], [-1, true], [1, false], [1, true]]) {
     const runs = L.filter((l) => l.band && l.side === side && l.slid === slid).sort((a, b) => a.y - b.y);
     for (let i = 1; i < runs.length; i++) {
       if (runs[i].band.top < runs[i - 1].band.top) fail(name, `out of depth order: "${runs[i - 1].text}" over "${runs[i].text}"`);
     }
   }
-  // the label marked weakest is the layer the readout names (at rest; a test's load moves it)
+  // the label marked weakest matches the readout's weakest layer (at rest; a load moves it)
   const weakLabel = L.find((l) => l.text.endsWith("weakest"));
   const m = st.weak.match(/Weakest under its own weight:\s*([a-z -]+?), (\d+) cm down/);
   if (!opt.wait && m && !off) {
@@ -151,7 +132,7 @@ for (const [name, q, opt = {}] of CASES) {
   console.log(`[${name}] ${L.length} labels: ${summary}${st.dropped.length ? `  (left out: ${st.dropped.map((d) => `${d.text} [${d.why}]`).join(", ")})` : ""}`);
   await page.screenshot({ path: `${out}/${name}.png` });
 
-  // the pointer on a run's label, then on the block at that run's anchor (desktop: a mouse)
+  // pointer on a label, then on the block at that label's layers (desktop)
   if (!phone && L.length && !off) {
     const run = L.filter((l) => l.band).sort((a, b) => (b.band.bottom - b.band.top) - (a.band.bottom - a.band.top))[0];
     if (run) {
@@ -178,7 +159,7 @@ for (const [name, q, opt = {}] of CASES) {
       await page.evaluate(() => window.__snow.point(null));
     }
   }
-  // on a touch screen: a tap on a label picks its run, a tap on the block a layer, a tap on nothing lets go
+  // touch: a tap on a label picks its run, on the block a layer, elsewhere clears
   if (name === "phone-kinds" && L.length) {
     const run = L.find((l) => l.band);
     const b = box(run);
@@ -201,7 +182,7 @@ for (const [name, q, opt = {}] of CASES) {
   }
   await page.close();
 }
-// playing: the labels keep to one side and keep up, at little cost to the frame
+// playing: labels keep to one side and keep up with the block
 for (const [name, q, phone] of [["play-edith", "?cond=asis&hour=900&play=0&mode=1", false], ["play-paradise", "?cond=paradise-2011&hour=20&play=0", false], ["play-phone", "?cond=asis&hour=900&play=0", true]]) {
   if (!name.includes(only)) continue;
   const page = await browser.newPage({ viewport: phone ? { width: 402, height: 874 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1, isMobile: phone, hasTouch: phone });
@@ -236,8 +217,8 @@ for (const [name, q, phone] of [["play-edith", "?cond=asis&hour=900&play=0&mode=
   await page.close();
 }
 
-// the drawer: open on a desktop and folded on a phone to start with; its tab folds and opens it; folded, only the play
-// button and the time slider show; the block is drawn in the middle of the screen the panels leave free
+// the drawer: open on desktop, folded on a phone. Folded, only the play button and slider show, and the block is
+// centred in the free space
 if ("drawer".includes(only) || !only) {
   for (const phone of [false, true]) {
     const name = phone ? "drawer-phone" : "drawer-desktop";
@@ -265,7 +246,7 @@ if ("drawer".includes(only) || !only) {
     const open = a.folded ? b : a;
     if (folded.shown.some((s) => !["drawer", "play", "scrub"].includes(s))) fail(name, `folded, it still shows ${JSON.stringify(folded.shown)}`);
     if (!(folded.height < open.height * 0.5)) fail(name, `folded ${folded.height.toFixed(0)} px tall, open ${open.height.toFixed(0)} px`);
-    // the block's labels sit lower when the panel is folded (the free middle is lower), and clear of the panel either way
+    // with the panel folded, the labels sit lower and stay clear of it
     if (folded.block >= 0 && open.block >= 0 && !(folded.block > open.block + 10)) fail(name, `the block didn't move down into the room the folded panel left (${open.block.toFixed(0)} -> ${folded.block.toFixed(0)} px)`);
     for (const s of [a, b]) for (const l of s.labels) if (l.y + l.h > s.top + 0.5) fail(name, `a label runs under the panel (${(l.y + l.h).toFixed(0)} > ${s.top.toFixed(0)})`);
     await page.screenshot({ path: `${out}/${name}-toggled.png` });
@@ -275,6 +256,5 @@ if ("drawer".includes(only) || !only) {
 }
 
 await browser.close();
-server.kill();
 console.log(failures ? `${failures} failures` : "all labels checks pass");
 process.exit(failures ? 1 : 0);

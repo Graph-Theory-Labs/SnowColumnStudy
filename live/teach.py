@@ -1,19 +1,12 @@
-"""Teaching rules for the Snow Column Demonstration's walk-through.
+"""Teaching rules: stand-ins for things the course needs and the study's model can't do well yet. They are simple,
+taken from published work, and never used in the study's own runs. Their settings are in column.PARAMS from 51 on
+and change nothing by default. column.wgsl has the same rules.
 
-The course needs four things the study's model can't produce accurately yet, so these rules stand in for them: wind loading,
-which way a slope faces, surface hoar, and cracks that spread. The study's model (sim/column.py) leaves the first two
-to its forcing and has no rule for the fourth; its hoar rule is behind a switch and grows too little frost. These are
-the rules the walk-through runs instead, each kept simple and taken from published work, and each run where the hour's
-forcing is made (here, for the CPU runs that check the GPU; column.wgsl and loadtest.wgsl on the GPU), so the study's
-own runs never meet them. Every setting is in column.PARAMS (51 on), at a default that changes nothing.
-
-- **Which way the slope faces** (``aspect_deg``): the sun on a slope of the run's angle facing any way, from the hour's
-  two sun positions, beam, diffuse and global light as forcing.slope_shortwave takes them, with the site's own horizon
-  and sky view kept (the terrain round the place doesn't turn with the slope). The wind rule reads the aspect too.
-- **Wind loading** (``wind_load``): see ``drift_hour``: snow blown off the windward side laid on a lee slope, and a
-  windward slope stripped, by how squarely the wind meets it.
-- **Surface hoar**: column.py's own rule with its switch on and ``hoar_gain`` on the frost that grows it.
-- **Cracks that spread**: crack.py (the load test's propagation), not a forcing.
+- **Aspect** (``aspect_deg``): the sun on a slope facing any direction, keeping the site's own horizon and sky
+  view.
+- **Wind loading** (``wind_load``): snow moved from windward to lee slopes; see ``drift_hour``.
+- **Surface hoar**: the model's own rule, with ``hoar_gain`` on the frost.
+- **Crack propagation**: see crack.py.
 """
 
 from __future__ import annotations
@@ -22,13 +15,13 @@ import math
 
 import numpy as np
 
-EXT = 16  # floats per hour: for each of the hour's two sun positions east, north, up, beam (normal, with the site's gain), diffuse, global, seen (1 above the site's horizon); then the wind's direction (towards east, towards north)
+EXT = 16  # floats per hour: for each of two sun positions: east, north, up, beam (normal, with the site's gain), diffuse, global, 1 if above the site's horizon; then the wind's direction (east, north)
 SUB = 2
 ALBEDO_TERRAIN = 0.6  # forcing.ALBEDO_TERRAIN
 
 
 def ext_hour(sh: dict, site, h: int) -> np.ndarray:
-    """The hour's light and wind direction as the GPU needs them to put the sun on any slope at the site."""
+    """The hour's sun and wind direction, as the GPU needs them for any aspect."""
     v = np.zeros(EXT, np.float32)
     vec, dni, dif, glob, az = sh["vec"][h], sh["dni"][h], sh["dif"][h], sh["glob"][h], sh["az"][h]
     for s in range(SUB):
@@ -47,8 +40,9 @@ def slope_normal(aspect_deg: float, sin_s: float, cos_s: float) -> tuple[float, 
 
 
 def slope_sw(x: np.ndarray, aspect_deg: float, sin_s: float, cos_s: float, svf: float) -> tuple[float, float]:
-    """Mean shortwave over the hour on a slope facing ``aspect_deg`` (W per m2 of slope) and its beam part:
-    forcing.slope_shortwave with the slope's own normal and the site's horizon (``seen``) and sky view."""
+    """Mean shortwave over the hour on a slope facing ``aspect_deg`` (W/m2 of slope), and its beam part. As
+    forcing.slope_shortwave, but with the slope's own normal.
+    """
     nx, ny, nz = slope_normal(aspect_deg, sin_s, cos_s)
     tot = beam = 0.0
     x = x.astype(np.float64)
@@ -71,34 +65,32 @@ NEW, WIND, WET, CRUST, BASE = 0, 2, 4, 5, 6
 
 
 def blowing_chance(u10: float, ta: float, age_h: float) -> float:
-    """The chance that dry snow is blowing at a 10 m wind u10 (m/s), with the air at ta (C) and the snow age_h hours
-    old (Li and Pomeroy 1997b, J. Geophys. Res. 102, 21955, as the VIC model codes it): 1/(1 + exp(sqrt(pi)(m - u10)/s)),
-    m = 11.2 + 0.365 ta + 0.00706 ta^2 + 0.9 ln(age), s = 4.3 + 0.145 ta + 0.00196 ta^2."""
+    """Chance that dry snow is blowing at a 10 m wind u10 (m/s), air at ta (C) and snow age_h hours old (Li and
+    Pomeroy 1997b, as coded in VIC): 1/(1 + exp(sqrt(pi)(m - u10)/s)), m = 11.2 + 0.365 ta + 0.00706 ta^2 + 0.9
+    ln(age), s = 4.3 + 0.145 ta + 0.00196 ta^2.
+    """
     m = 11.2 + 0.365 * ta + 0.00706 * ta * ta + 0.9 * math.log(max(age_h, 1.0))
     sd = 4.3 + 0.145 * ta + 0.00196 * ta * ta
     return 1.0 / (1.0 + math.exp(math.sqrt(math.pi) * (m - u10) / sd))
 
 
 def fetch_factor(fetch_m: float) -> float:
-    """The share of fully grown transport over a fetch (the VIC model's form of Pomeroy and Gray's): 1 + (500/3F)(exp(-3F/500) - 1)."""
+    """Share of full transport reached over a fetch F (Pomeroy and Gray, as in VIC): 1 + (500/3F)(exp(-3F/500) - 1)."""
     return 1.0 + (500.0 / (3.0 * fetch_m)) * (math.exp(-3.0 * fetch_m / 500.0) - 1.0)
 
 
 def drift_hour(col: dict, x: np.ndarray, f, P, site, now: float) -> float:
-    """kg per m2 of slope the wind lays on (+) or strips from (-) the slope this hour: SNOWPACK's virtual slopes
-    (Lehning and others 1999; Lehning and Fierz 2008), a windward slope eroded and its snow laid on the lee slope
-    opposite at the same mass per square metre over 70 m, with the wind's angle to the slope weighting it (cos of the
-    wind's direction against the way the slope faces: +1 straight up the slope, windward; -1 straight down it, lee;
-    0 across it, as MicroMet weights it, Liston and others 2007). Wind across a slope cross-loads it: it fills the lee
-    of the ribs and gullies running down it (Mott and others 2010 saw a cross-loaded slope fill that way, patchily),
-    here a share ``wind_cross`` of the transport by the sine of the same angle: a slope square across the wind gains
-    half what a lee slope does.
+    """kg/m2 of snow the wind lays on (+) or strips from (-) the slope this hour.
 
-    How much blows: Tabler's (2003) transport, U^3.8/233847 kg per metre of width a second, times the chance that the
-    snow is blowing at all (Li and Pomeroy 1997b), times the fetch's share, over the 70 m. Whether it can: the slope's
-    own surface stands for the windward one (same weather): dry new or wind-packed snow no denser than the step lets
-    the wind strip (column.PARAMS erode_rho), nothing below ``wind_u_t``. The snow laid takes the column's wind-moved
-    snow path (column.step's drift: a wind slab of at least drift_rho, then packed by the wind as any surface snow)."""
+    Follows SNOWPACK's virtual slopes (Lehning and others 1999; Lehning and Fierz 2008): snow eroded from a
+    windward slope lands on the lee slope opposite, over 70 m. The amount is weighted by the cosine of the angle
+    between the wind and the slope's aspect (MicroMet, Liston and others 2007). Wind blowing across the slope fills
+    the lee of its ribs and gullies (Mott and others 2010); that adds a share ``wind_cross`` of the transport.
+
+    Transport is Tabler's (2003) U^3.8/233847 kg per metre of width a second, times the chance that snow is blowing
+    (Li and Pomeroy 1997b), times the fetch factor. Only dry new or wind-packed snow no denser than erode_rho can
+    move, and only above ``wind_u_t``. The slope's own surface stands in for the windward one.
+    """
     ta, rh, pa, u10, sw, lw, snow, rain, dr = f
     n = int(col["nn"][0])
     if n == 0 or u10 < P[54]:
@@ -118,5 +110,5 @@ def drift_hour(col: dict, x: np.ndarray, f, P, site, now: float) -> float:
     age = now - float(col["sv"][1])
     q = blowing_chance(u10, ta + P[11], age) * u10 ** 3.8 / 233847.0 * fetch_factor(P[55])
     e = q * 3600.0 / P[56]
-    # cross-loading: wind across the slope fills the lee of its ribs and gullies, a share P[57] of it
+    # wind across the slope: a share P[57] of the transport
     return -w * e + P[57] * abs(c) * e

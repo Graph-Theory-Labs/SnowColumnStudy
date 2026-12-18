@@ -1,8 +1,5 @@
-// Labels on the block, as on an annotated photo of a snow pit: each run of layers of one kind is named beside the
-// block with a line to it, the weakest layer is marked, and the marks on and round the block are named too (the
-// reported slab's tape, the stake's measured depth, the load, the plane that gave). They are the page's own text over
-// the canvas, so they cost the GPU nothing and stay sharp, and they follow the block as the camera turns and the
-// layers change.
+// Labels on the block: each run of same-kind layers, the weakest layer, and the marks round it (reported slab,
+// measured depth, load, failed plane). They are HTML over the canvas and follow the block as the camera turns.
 
 import type { Manifest, Run } from "./data";
 import type { LayerResult } from "./loadtest";
@@ -15,7 +12,7 @@ const LEAD = 26; // px from the block's edge to its labels
 const EDGE = 8; // px kept clear of the screen's edges and the page's panels
 const GAP = 3; // px between labels
 
-/** Where a piece that slid now is: m down the slope, m back into it (main.ts's slidePose). */
+/** Position of a slid slab: m down the slope, m into it (slidePose in main.ts). */
 export interface Pose {
   sl: number;
   drop: number;
@@ -44,8 +41,8 @@ export interface LabelInput {
   cosS: number;
   H: number; // the block's height (m)
   floor: number; // the pit's floor: the top of the base layer (m)
-  // between two steps as the record plays: the step's own layers are drawn at the thicknesses they have that far on,
-  // under snow coming in (m thick) that is not yet a layer of the step's (main.ts, between)
+  // in-between state while the record plays: the step's layers at their current thickness, under new snow (m thick)
+  // that isn't one of its layers yet (between in main.ts)
   drawnDz?: (i: number) => number;
   above?: number;
   aboveCodes?: number[]; // the kind-and-cause codes of that snow's layers, from the surface down
@@ -53,13 +50,13 @@ export interface LabelInput {
   results: LayerResult[] | null; // this step's layers rated as the margin view shows them, or null
   skierIndex: boolean; // the margin shown is the skier index's
   weakLayer: number; // the layer the margin view shows weakest (-1 none)
-  gave: { depth: number; pose: Pose } | null; // a load test that gave: the plane's depth, and where the slab now is
+  gave: { depth: number; pose: Pose } | null; // a failed load test: the plane's depth, and where the slab is now
   load: { text: string; uh: number; sh: number; w0: number; w1: number; pose: Pose | null } | null; // what is on top
   tape: [number, number] | null; // depths of the reported slab's tape (m below the surface)
   stake: { w: number; text: string } | null; // the stake's mark (m above the bottom)
-  released: { w0: number; w1: number; text: string; pose: Pose } | null; // a slab the model let go, sliding off
+  released: { w0: number; w1: number; text: string; pose: Pose } | null; // a slab the model released, sliding off
   hoverBand: Band | null;
-  obstacles: DOMRect[]; // the page's own panels
+  obstacles: DOMRect[]; // the panels
 }
 
 interface Item {
@@ -68,19 +65,18 @@ interface Item {
   width: number;
   anchors: [number, number][];
   want: number; // the centre y it would sit at
-  near: boolean; // set beside its own anchor when that is on the other side from the block's labels
+  near: boolean; // placed beside its own anchor, on the other side from the block's labels
   prio: number;
   band: Band | null;
-  slid: boolean; // on the slab that slid off in a load test (or that the model let go)
-  x: number; // laid out: the edge next to the block (right edge on the left, left edge on the right)
+  slid: boolean; // on a slab that slid off
+  x: number; // layout result: x of the edge next to the block
   y: number;
   side: number; // -1 left of the block, 1 right
 }
 
 export function runName(m: Manifest, kind: number, cause: number): string {
   if (kind === 7) return cause === 4 ? "surface hoar, placed by hand" : "surface hoar";
-  // snow the wind laid on the slope (cause 5: the teaching wind rule, or the transport model's share) is a wind slab;
-  // snow the wind packed where it fell is told apart from it
+  // wind slab is snow laid by the wind (cause 5); snow the wind packed where it fell is named separately
   if (kind === 2) return cause === 5 ? "wind slab" : "wind-packed snow";
   return kind === 5 ? (CRUSTS[cause] ?? "crust") : m.kinds[kind];
 }
@@ -132,8 +128,8 @@ function project(vp: Float32Array, p: V3, W: number, H: number): [number, number
   return [(x / w * 0.5 + 0.5) * W, (0.5 - (y / w) * 0.5) * H];
 }
 
-/** Tops for labels of height h, in order, as near the wanted tops as they can go without overlapping, within lo..hi:
- * overlapping labels are gathered into groups, each group centred on its labels' wanted places. */
+/** Place labels of height h as close to their wanted tops as possible without overlap, within lo..hi. Overlapping
+ * labels form a group, centred on its labels' wanted places. */
 export function spread(want: number[], h: number, lo: number, hi: number): number[] {
   const step = h + GAP;
   const groups: { first: number; n: number; top: number }[] = [];
@@ -204,7 +200,7 @@ export class Labels {
     return null;
   }
 
-  /** What the labels say and where they stand now, and what was left out, for checks/labels.mjs. */
+  /** Current labels and positions, and what was left out, for checks/labels.mjs. */
   state() {
     return {
       shown: this.placed.map((it) => ({
@@ -243,7 +239,7 @@ export class Labels {
       return [u, (ww - ss * a.sinS) / a.cosS, ss];
     };
 
-    // the block on the screen: how far it reaches, and its edges, left and right, half way up
+    // the block's extent on screen, with its left and right edges half way up
     const lo = a.floor;
     const hiW = Math.max(a.H, lo + 0.02);
     let minX = Infinity;
@@ -279,7 +275,7 @@ export class Labels {
     if (!Number.isFinite(minX)) return this.render([], h);
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
-    // how wide on the screen the face is that the camera sees beside each side's edge
+    // on-screen width of the visible face beside each edge
     const faceWidth = (s: number) => {
       const [ue, se] = s < 0 ? leftEdge : rightEdge;
       const uSeen = Math.sign(ue) * (a.eye[0] - ue) > 0;
@@ -289,8 +285,7 @@ export class Labels {
       const q = sSeen && !uSeen ? proj(at(-ue, se, mid, null)) : uSeen && !sSeen ? proj(at(ue, -se, mid, null)) : null;
       return p && q ? Math.abs(q[0] - p[0]) : 0;
     };
-    // after a load test the slab lies in front of what is left of the block: a point either one hides is not pointed at
-    // (boxes in the slope's frame: across, along the ground, and w normal to the slope)
+    // after a load test, skip points hidden by the slab or by what's left of the block (boxes in the slope's frame)
     const toSlope = (p: V3) => [p[0], p[2], p[1] * a.cosS + p[2] * a.sinS];
     const hiders: { lo: number[]; hi: number[] }[] = [];
     if (a.gave) {
@@ -335,10 +330,8 @@ export class Labels {
     const chip = (c: string) => `<i style="background:${c}"></i>`;
     const width = (text: string, hasChip: boolean, extra = "") =>
       Math.ceil(pad + this.textWidth(text, font) + (hasChip ? (phone ? 12 : 14) : 0) + (extra ? 5 + this.textWidth(extra, font, true) : 0) + 2);
-    // a point on the block's face beside the edge the labels are on, `d` m below the surface (3 cm in from the edge, on
-    // the face the camera sees)
-    // the block's column of labels, once its side is chosen: anchors keep clear of it (where the screen is too narrow
-    // for the labels to stand clear of the block, they reach over its edge and the anchors move in along the face)
+    // Anchors on the face beside the labels, `d` m below the surface and 3 cm in from the edge. On a narrow screen
+    // the labels overlap the block, so the anchors move in to stay clear of them.
     let colSide = 0;
     let clearX = 0;
     const onEdge = (side: number, d: number, pose: Pose | null): [number, number][] => {
@@ -359,7 +352,7 @@ export class Labels {
       return [];
     };
 
-    // the runs of layers of one kind, from the surface down to the base (which lies under the pit's floor)
+    // runs of same-kind layers, from the surface to the base
     const r = a.run;
     const n = r.count(a.step);
     const runs: (Band & { age0: number; age1: number; key: number })[] = [];
@@ -368,7 +361,7 @@ export class Labels {
       const L = r.layer(a.step, i);
       if (L.kind === 6) break;
       if (a.drawnDz) L.dz = a.drawnDz(i);
-      // crusts of different makings stay apart, and so do the slab that slid and the snow it left
+      // keep crusts of different origin apart, and the slid slab apart from the snow it left
       const key = (L.kind === 5 || L.kind === 7 ? L.kind + 8 * L.cause : L.kind) + (a.gave && top >= a.gave.depth - 1e-6 ? 100 : 0);
       const last = runs[runs.length - 1];
       if (last && last.key === key) {
@@ -381,8 +374,7 @@ export class Labels {
       }
       top += L.dz;
     }
-    // snow coming in of the top run's own kind, next to it, is named with it, so that the run's name doesn't jump when
-    // the snow joins it
+    // name incoming snow with the top run if it's the same kind, so the name doesn't jump when they merge
     const codeKey = (code: number) => {
       const kind = Math.round(code) % 8;
       const cause = Math.floor(Math.round(code) / 8);
@@ -409,7 +401,7 @@ export class Labels {
             v = Math.min(v, a.skierIndex && x.skier >= 0 ? x.skier : x.natural);
           }
         }
-        // (on a phone, shorter: the readout has the rest when a label or a layer is tapped)
+        // (shorter on a phone, where a tap shows the rest in the readout)
         text = Number.isFinite(v) ? `${name} · ${phone ? "" : "index "}${indexWords(v)}` : phone ? name : `${name} · not rated`;
         colour = Number.isFinite(v) ? marginColour(v) : "#dbe0e8";
       } else {
@@ -440,7 +432,7 @@ export class Labels {
       });
     }
     if (a.gave) {
-      // the bed surface: the top of what is left of the block, where the slab slid from (its cut face is behind the slab)
+      // bed surface: the top of what's left of the block, where the slab slid from
       const g = a.gave;
       drafts.push({
         html: chip(TAPE) + "gave here", cls: "gave", width: width("gave here", true), prio: 200, near: false, band: null,
@@ -480,13 +472,12 @@ export class Labels {
     }
     if (!drafts.length) return this.render([], h);
 
-    // the side: where there is room for the labels beside the block, and where the face beside the block's edge is one
-    // the camera sees well (from high above, the far edge's face is a sliver); the side they were on last is kept
-    // unless the other is clearly better, so they don't jump about as the camera turns
+    // choose the side with more room and a clearly visible face, but keep the current side unless the other is
+    // clearly better
     let leftLimit = 0;
     let rightLimit = W;
     for (const o of a.obstacles) {
-      // a panel that only grazes the block's height leaves the side open (the column keeps below it)
+      // a panel that only grazes the block doesn't rule out a side
       if (Math.min(o.bottom, maxY) - Math.max(o.top, minY) < 0.3 * (maxY - minY)) continue;
       if (o.right <= cx) leftLimit = Math.max(leftLimit, o.right);
       else if (o.left >= cx) rightLimit = Math.min(rightLimit, o.left);
@@ -519,7 +510,7 @@ export class Labels {
       items.push({ html: d.html, cls: d.cls, width: d.width, anchors, want, near: d.near && s !== side, prio: d.prio, band: d.band, slid: !!d.slid, x: 0, y: 0, side: s });
     }
 
-    // a column of labels beside the block on the chosen side, and one for each mark on the other side
+    // one label column beside the block, and a column for marks on the other side
     const placed: Item[] = [];
     const column = (list: Item[], s: number, edgeX: number) => {
       if (!list.length) return;
@@ -534,7 +525,7 @@ export class Labels {
         if ((o.top + o.bottom) / 2 < cy) top = Math.max(top, o.bottom + 4);
         else bottom = Math.min(bottom, o.top - 4);
       }
-      // as many as fit, the least telling left out first
+      // as many as fit, dropping the least useful first
       const fit = Math.max(0, Math.floor((bottom - top + GAP) / (h + GAP)));
       const cap = phone ? 6 : 10;
       const ranked = [...list].sort((p, q) => q.prio - p.prio);
@@ -582,7 +573,7 @@ export class Labels {
       const ay = it.y + h / 2;
       const f = (v: number) => v.toFixed(1);
       if (it.anchors.length > 1) {
-        // a bracket joining its anchors (the two tapes of a reported range), and one line from it
+        // a bracket joining its anchors (the two tapes of a reported range), with one line from it
         const xs = it.anchors.map((p) => p[0]);
         const ys = it.anchors.map((p) => p[1]);
         const sx = it.side < 0 ? Math.min(...xs) - 7 : Math.max(...xs) + 7;

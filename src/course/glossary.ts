@@ -1,22 +1,19 @@
-// The course's glossary: the words the lessons use, each in a sentence or two. A Glossary button in the top bar opens
-// it over any lesson (and over the course map); the open lesson's words come first. In each lesson card, the first
-// time a word appears it's a link (linkTerms): a tap opens the glossary at that word. The definitions are mine, written
-// from the Avalanche Encyclopedia entries quoted on the claims sheet (course/claims.md, "Glossary") and from the
-// lessons' own words. Like the lessons, it names no danger level (they're named in lesson 12 only).
-// Quantities go through units.ts, so the switch rewrites them in place.
+// The glossary. The Glossary button opens it, with the current lesson's words first. The first use of a word in a
+// lesson card links to its entry (linkTerms). Quantities go through units.ts so they switch in place. Only lesson 12
+// names the danger levels, so they're left out here. Sources: course/sources.md.
 import { FINAL } from "./content";
 import { both } from "./units";
 
 export interface Term {
   term: string;
-  /** The word's forms in the lessons' text, as regular expressions (case aside): each card links the first it finds.
-   * None for a word too common to link ("layer"). */
+  /** Regular expressions for the word's forms in lesson text (case-insensitive). None for a word too common to link,
+   * such as "layer". */
   forms: string[];
   /** The lesson that teaches it, shown beside the word. */
   taught: number;
-  /** The lessons whose cards use it: the glossary lists it under "In this lesson" in each. */
+  /** Lessons that use the word, for the "In this lesson" list. */
   lessons: number[];
-  /** HTML; a function when it holds a quantity, so it's written in the units in use. */
+  /** HTML, or a function when it contains a quantity, so it uses the current units. */
   def: string | (() => string);
 }
 
@@ -136,7 +133,7 @@ const byName = (a: Term, b: Term) => a.term.localeCompare(b.term, "en");
 const entry = (t: Term) =>
   `<div class="c-ge" data-term="${termKey(t.term)}"><dt><span>${t.term}</span><span class="c-gl">Lesson ${t.taught}</span></dt><dd>${typeof t.def === "function" ? t.def() : t.def}</dd></div>`;
 
-/** The list: in a lesson, its words first and then the rest; on the course map, all of them. A to Z in each. */
+/** The list, A to Z: the lesson's words first, then the rest. */
 export function glossaryHtml(lesson: number | null): string {
   const all = [...TERMS].sort(byName);
   if (lesson === null) return `<dl>${all.map(entry).join("")}</dl>`;
@@ -145,9 +142,8 @@ export function glossaryHtml(lesson: number | null): string {
   return `<h3>${lesson === FINAL ? "In the challenge" : `In lesson ${lesson}`}</h3><dl>${here.map(entry).join("")}</dl><h3>More terms</h3><dl>${rest.map(entry).join("")}</dl>`;
 }
 
-// ------------------------------------------------------------ the words in a card, linked
-// One pattern for every word: a group a term, its forms longest first, so "persistent weak layer" wins over "weak
-// layer" and "wind slab" over "slab" where both start.
+// ------------------------------------------------------------ linking words in the cards
+// One pattern with a group per term, longest form first, so "persistent weak layer" wins over "weak layer".
 let linkRx: RegExp | null = null;
 let linkOrder: Term[] = [];
 function pattern(): RegExp {

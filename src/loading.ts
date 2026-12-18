@@ -1,12 +1,9 @@
-// The loading screen: what the page is downloading, how much of it has come and how long each part took, the speed
-// it is coming at and how long the rest should take; then the graphics card's own steps (its programs compiled, the
-// land and the block built, the first view drawn). It is in index.html, so it shows from the first paint, and the
-// page's panels wait under it until the first view is drawn.
+// The loading screen: downloads with their size, speed and time left, then the GPU steps. It's part of index.html, so
+// it shows from the first paint.
 //
-// Every download goes through `loader.bytes` or `loader.json`, which count the bytes as they arrive (before
-// inflating), so main.ts can ask for everything the first view needs at once, side by side, and the code that needs
-// each file takes it when it gets there. A part marked `background` (Mount Rainier and the land round it, which fill in
-// after the first view) is listed but kept out of the bar and the time left; `progress` reports it afterwards.
+// Downloads go through `loader.bytes` or `loader.json`, which count bytes as they arrive (before inflating), so
+// everything the first view needs can start at once. Parts marked `background` (Mount Rainier and the far terrain)
+// are listed but left out of the bar and the time left; `progress` reports them afterwards.
 
 export type PartKey = "page" | "gpu" | "cases" | "run" | "ground" | "land" | "forest" | "live" | "programs" | "model" | "build" | "view";
 
@@ -20,9 +17,9 @@ interface Part {
   label: string;
   download: boolean;
   files: Map<string, FileCount>;
-  t0: number; // ms on the page's clock (0 = the page asked for); -1 not begun
+  t0: number; // ms since the page was requested; -1 not begun
   t1: number; // -1 not done
-  note: string; // instead of the bytes: the page's own row
+  note: string; // shown instead of the bytes, for the page's own row
 }
 
 const ROWS: [PartKey, string, boolean][] = [
@@ -66,15 +63,15 @@ export class Loader {
   private ticking = false;
   private finished = false;
   private failed = false;
-  private firstAsk = -1; // when the first of the counted downloads was asked for
-  private firstByte = -1; // and when the first of their bytes came
-  private readonly recent: [number, number][] = []; // (time, bytes come so far), for the speed lately
+  private firstAsk = -1; // when the first counted download was requested
+  private firstByte = -1; // when the first bytes arrived
+  private readonly recent: [number, number][] = []; // (time, bytes so far), for the recent speed
   private readyAt = -1;
 
   constructor() {
     this.root = document.getElementById("loader");
     for (const [key, label, download] of ROWS) this.parts.set(key, { label, download, files: new Map(), t0: -1, t1: -1, note: "" });
-    // the page itself (its HTML, style and script) came before any of this ran: from the browser's own timings
+    // the page's own files loaded before this script ran, so take their times from the browser
     const page = this.parts.get("page")!;
     const nav = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     const own = performance.getEntriesByType("resource").filter((e) => /\/(main\.js|style\.css)(\?|$)/.test(e.name)) as PerformanceResourceTiming[];
@@ -87,13 +84,13 @@ export class Loader {
     this.shown.add("page");
   }
 
-  /** A part the first view doesn't wait for: listed, but out of the bar and the time left. */
+  /** A part the first view doesn't wait for: listed, but left out of the bar. */
   background(key: PartKey) {
     this.later.add(key);
     this.schedule();
   }
 
-  /** A part's bytes so far, its total, whether it is all in, and a guess of the time left at its own speed. */
+  /** Bytes so far, total, whether it's done, and an estimate of the time left. */
   progress(key: PartKey) {
     const p = this.parts.get(key)!;
     let got = 0;
@@ -138,7 +135,7 @@ export class Loader {
     this.schedule();
   }
 
-  /** Start a download now, for the code that needs it to take later (once) with bytes or json. */
+  /** Start a download now, to be taken later (once) with bytes or json. */
   prefetch(url: string, part: PartKey, gz = true): Promise<ArrayBuffer> {
     let p = this.pending.get(url);
     if (!p) {
@@ -193,7 +190,7 @@ export class Loader {
     return buf;
   }
 
-  /** The first view is on the screen: the loading screen fades and the page's panels come up. */
+  /** The first view is drawn: fade the loading screen and show the panels. */
   finish() {
     if (this.finished || this.failed) return;
     this.finished = true;
@@ -206,7 +203,7 @@ export class Loader {
     window.setTimeout(() => (this.root!.hidden = true), 600);
   }
 
-  /** Out of the way at once (no WebGPU: its own screen says so). */
+  /** Remove it at once (no WebGPU: the page shows its own message). */
   hide() {
     this.finished = true;
     this.settle();
@@ -246,7 +243,7 @@ export class Loader {
     return [...this.parts.entries()].filter(([k, p]) => p.download && k !== "page" && !this.later.has(k) && this.shown.has(k)).map(([, p]) => p);
   }
 
-  /** How far along it is, 0 to 1 (-1 while the downloads' sizes aren't all known yet). */
+  /** Progress, 0 to 1 (-1 until all the sizes are known). */
   private fraction(): number {
     const dl = this.downloads();
     const known = dl.every((p) => p.files.size > 0 && [...p.files.values()].every((f) => f.total > 0 || f.done));
@@ -317,7 +314,7 @@ export class Loader {
     const html = rows.join("");
     if (list && list.innerHTML !== html) list.innerHTML = html;
 
-    // the line under the bar: the bytes, the speed and the time left; then the wait as a whole
+    // the line under the bar: bytes, speed and time left
     const dl = this.downloads();
     let got = 0;
     let total = 0;
@@ -335,8 +332,8 @@ export class Loader {
     if (this.finished) {
       sum = `Ready in ${sec(this.readyAt)} s`;
     } else if (open && this.firstAsk >= 0) {
-      // the speed over the last 1.5 s once there is that much, before then since the first bytes came (not since
-      // the first ask: the connection's start would make the first guesses of the time left far too long)
+      // speed over the last 1.5 s, or since the first bytes arrived. Counting from the request would include
+      // connection time and make the first estimates far too long.
       this.recent.push([now, got]);
       while (this.recent.length > 2 && now - this.recent[0][0] > 1500) this.recent.shift();
       const [ta, ga] = this.recent[0];
@@ -376,5 +373,5 @@ export class Loader {
 }
 
 export const loader = new Loader();
-// for checks/loading.mjs, which watches it before the page's own hooks exist
+// for checks/loading.mjs, which starts watching before the page's own hooks exist
 (window as unknown as { __loading: () => ReturnType<Loader["timeline"]> }).__loading = () => loader.timeline();

@@ -1,19 +1,13 @@
-// The course map's lesson thumbnails (public/course/thumb-N.jpg, 560 × 350), rendered from the built lessons' made-up
-// winters on the test page, in the realistic view. The engine is driven from the course map, so no lesson moves the
-// camera; the map, its shade and the course's labels are hidden. Each shot names a winter, an hour (made-up winters
-// start at local midnight, so h % 24 is the hour of day), a camera, a layer kind to light up (3 facets), and a test to
-// run with the moment after its start to keep. The map shows the middle band of each (object-fit: cover at 234 × 96
-// on a desktop), so the block is kept near the middle.
-//
-//   node checks/thumbs.mjs                 every shot, into public/course/
-//   node checks/thumbs.mjs <dir> [keys]    into another folder, only some shots (e.g. 5 8)
-//   node checks/thumbs.mjs <dir> <shots.json>   trial shots, same shape as SHOTS below
-import { chromium } from "playwright";
+// Renders the course map's thumbnails (public/course/thumb-N.jpg, 560 × 350) from the lessons' winters. Each shot has
+// a winter, an hour (h % 24 is the hour of day), a camera, and optionally a layer kind to highlight and a test to
+// run. The map crops them to 234 × 96, so the block stays near the middle.
+//   node checks/thumbs.mjs                     every shot, into public/course/
+//   node checks/thumbs.mjs <dir> [keys]        only some shots (e.g. 5 8), into another folder
+//   node checks/thumbs.mjs <dir> <shots.json>  trial shots, in the same shape as SHOTS
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { launch, serve } from "./browser.mjs";
 
-const BASE = "http://127.0.0.1:5199/snowblock/";
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan", "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist", "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
-
+const BASE = await serve(5219);
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
 const WIDE = { yaw: 30, pitch: 16, dist: 7.5 };
 export const SHOTS = {
@@ -50,9 +44,9 @@ export const SHOTS = {
   13: { made: "one-storm", hour: 468, cam: BACK, test: "skier", secs: 1.2, at: 1900 },
   // the block at dusk
   14: { made: "facets", hour: 400, cam: { yaw: 18, pitch: 10, dist: 5 } },
-  // free mode, the snow lab: the block in the lab's view of its layers, each kind its colour
+  // free mode: the snow lab's layer view
   free: { made: "facets", hour: 516, cam: { yaw: 24, pitch: 8, dist: 3.4 }, view: 1 },
-  // the final challenge: its three slopes, facing west, south and east, the facets lit under each
+  // the final challenge: its three slopes with the facets highlighted
   final: { row: [
     { made: "final-west", hour: 682, cam: BACK, hl: 3 },
     { made: "final-south", hour: 682, cam: BACK, hl: 3 },
@@ -67,9 +61,9 @@ const only = trial ? [] : arg.slice(1);
 const shots = Object.entries(trial ?? SHOTS).filter(([k]) => !only.length || only.includes(k));
 
 mkdirSync(OUT, { recursive: true });
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 const shrink = await browser.newPage();
-/** Screenshots to a 560 × 350 JPEG, drawn down in the browser: one whole, or several side by side, the middle of each. */
+/** Shrink one screenshot, or several side by side, to a 560 × 350 JPEG. */
 async function toThumb(pngs) {
   const b64 = await shrink.evaluate(async (srcs) => {
     const c = document.createElement("canvas");

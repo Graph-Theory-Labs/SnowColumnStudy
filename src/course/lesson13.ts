@@ -1,8 +1,4 @@
-// Lesson 13, red flags: recent avalanches, cracking and collapsing, heavy snow or rain, wind-blown snow and rapid
-// warming are the snow saying it's unstable, and each is a process the learner has seen in the block. No red flags
-// doesn't mean safe. The learner opens each sign: the block goes to a moment of it from an earlier lesson's made-up
-// winter (the research page's tests show the slab sliding and the crack running), with what it tells you. Every fact is
-// on the claims sheet (course/claims.md).
+// Lesson 13: red flags. Each sign opens the block at a moment from an earlier lesson that shows it.
 import type { Lesson, LessonCtx } from "./course";
 import { ask, field, nav, startNav } from "./ui";
 import { both } from "./units";

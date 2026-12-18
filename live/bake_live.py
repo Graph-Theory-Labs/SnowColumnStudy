@@ -1,25 +1,21 @@
-"""What the browser needs to run the snow model itself (src/column.wgsl), and the CPU runs it is checked against.
+"""Bake what the browser needs to run the snow model live (src/column.wgsl), and the CPU runs it is checked against.
 
     python -I web/snowblock/live/bake_live.py
 
-(from the avalanche study's root, in the study's Python environment, with numba, matplotlib and pyproj). For each of the three recorded cases, set up as ``web/snowblock/bake.py`` sets it up:
+Run from the avalanche study's root (see "Rebuilding the data" in the README). For each recorded case:
 
-- the weather the column reads each hour, exactly as ``layers.trace`` hands it to ``column.step`` (air, humidity,
-  pressure, wind, sunshine and longwave on the slope, snowfall, rain, and the transport model's wind-moved snow in
-  full, which the GPU scales by the share asked for), with the sun's direction and the wind's for drawing;
-- the column's whole state at the start of the window, from the study's own run since 2006, so the browser starts
-  where the model is;
-- CPU runs to check the GPU against: the study's own settings over the window (its diagnostics, and its layer stack
-  from the surface down, for Edith Creek), and the what-if settings from the same starting state.
+- the hourly weather, as ``layers.trace`` passes it to ``column.step``, plus the sun and wind directions for
+  drawing
+- the column's state at the start of the window, from the study's run since 2006
+- CPU runs from that state, with the study's settings and with the what-if settings
 
-The windows:
+Windows:
 
-- Edith Creek look-alike: 1 October to 24 December 2007;
-- Paradise's snow station: each winter from 1 October 08 UTC (when the station's day starts) for a year;
-- the Ingraham Direct crown: 1 October 2009 to 8 June 2010.
+- Edith Creek: 1 October to 24 December 2007
+- Paradise: each winter from 1 October 08 UTC, for a year
+- Ingraham Direct crown: 1 October 2009 to 8 June 2010
 
-Times inside the column are counted in hours from the start of the window (the study counts from 2006), so they
-stay small in single precision; ages are unchanged.
+Times are hours from the start of the window, so they stay accurate in single precision.
 """
 
 from __future__ import annotations
@@ -50,11 +46,13 @@ import teach  # noqa: E402
 OUT = HERE.parent / "public" / "data" / "live"
 FIELDS = ("ice", "liq", "dz", "tem", "born", "dep", "rf", "kin", "kind", "cause")
 STRIDE = 16 + len(FIELDS) * C.NL
-DRIFT_SHARE = 63  # the GPU's settings vector: column.PARAMS, then at 63 the share of the wind-moved snow (column.wgsl's P_SHARE)
+DRIFT_SHARE = 63  # the GPU's settings: column.PARAMS, then the share of wind-moved snow at 63 (P_SHARE in column.wgsl)
 
 
 def state_vector(col: dict, h0: int) -> np.ndarray:
-    """The column's state as the GPU keeps it: [n, sv[0..9], (pad), then each field for all NL layers], times from h0."""
+    """The column's state in the GPU's layout: [n, sv[0..9], padding, then each field for all NL layers], times from
+    h0.
+    """
     v = np.zeros(STRIDE, np.float64)
     v[0] = col["nn"][0]
     v[1:11] = col["sv"]
@@ -88,7 +86,7 @@ class Site:
         return C.new_column(float(L.base_temperature(self.sh, np.array([self.hk]), np.array([self.hf]))[0]))
 
     def hour(self, h: int):
-        """The hour's forcing as layers.trace makes it, with the wind-moved snow in full, and what drawing needs."""
+        """The hour's forcing as layers.trace makes it, with all of the wind-moved snow, plus the fields for drawing."""
         sh = self.sh
         ta, rh, pa, u10, snow, rain = L.met_hour(h, sh["Tz"], sh["RHz"], sh["Pz"], sh["Uz"], sh["pcp"], sh["wdir"], self.hk, self.hf, self.wb, self.cos_s, self.sf)
         sw, beam = F.slope_shortwave(self.normal, self.tan_h, self.svf, sh["vec"][h], sh["dni"][h], sh["dif"][h], sh["glob"][h], sh["az"][h], self.gain)
@@ -100,8 +98,9 @@ class Site:
 
 
 def step(site: Site, col: dict, h: int, now: float, f, P, share: float, x=None, svf: float | None = None):
-    """One hour of the study's column. With the hour's light and wind direction ``x`` (teach.EXT) the teaching rules
-    run as column.wgsl runs them: the slope turned to face P[51], and the teaching wind rule (P[53])."""
+    """One hour of the column. Given ``x`` (teach.EXT), the teaching rules for aspect (P[51]) and wind (P[53]) also
+    run.
+    """
     ta, rh, pa, u10, sw, lw, snow, rain, dr = f
     dr = dr * share * P[37]
     if x is not None:
@@ -118,8 +117,7 @@ def copy_col(col: dict) -> dict:
 
 
 def windows(site: Site, P, share: float, starts: list[int], end: int):
-    """Run the study's column from 2006 to `end` and keep, at each start, the column as it stands then.
-    Returns the states and the forcing of every hour from the first start."""
+    """Run the column from 2006 to `end`. Returns its state at each start, and the forcing from the first start on."""
     col = site.new_column()
     states = {}
     forcing = np.zeros((end - starts[0], 9), np.float64)
@@ -139,8 +137,7 @@ def windows(site: Site, P, share: float, starts: list[int], end: int):
 
 
 def reference(site: Site, start_col: dict, h0: int, forcing: np.ndarray, P, share: float, stacks: bool, ext: np.ndarray | None = None):
-    """The CPU run over a window from a given state: each hour's diagnostics, and its stack from the surface down.
-    With ``ext`` the teaching rules run, as the GPU runs them from the same hours."""
+    """CPU run over a window from a given state: hourly diagnostics and stacks. ``ext`` turns on the teaching rules."""
     col = copy_col(start_col)
     H = len(forcing)
     out = np.zeros((H, C.NOUT), np.float32)
@@ -163,7 +160,7 @@ def write(name: str, meta: dict, parts: list[np.ndarray]):
 
 
 def gpu_params(P, share: float) -> list[float]:
-    """The settings vector as the GPU reads it: column.PARAMS, zeros up to DRIFT_SHARE, then the share."""
+    """The settings as the GPU reads them: column.PARAMS, zeros up to DRIFT_SHARE, then the share."""
     assert len(P) <= DRIFT_SHARE
     return [float(x) for x in P] + [0.0] * (DRIFT_SHARE - len(P)) + [share]
 
@@ -194,9 +191,9 @@ def variants_file(name: str, site: Site, start_col: dict, h0: int, forcing: np.n
 
 
 def hoar_file(name: str, site: Site, start_col: dict, h0: int, forcing: np.ndarray, sets: list[tuple[str, dict]], step_h: int):
-    """CPU runs with surface hoar (the switch on, or a layer placed by hand) from a window's starting state, with their
-    stacks every step_h hours, for checks/live_check.mjs: the GPU must make the same hoar layers at the same hours. A
-    placement hour is given in the window's own hours (as the GPU counts) and moved to the study's for the CPU."""
+    """CPU runs with surface hoar, grown or placed by hand, for checks/live_check.mjs. Placement hours count from the
+    window's start.
+    """
     outs, lays, rows = [], [], []
     for cid, over in sets:
         cpu = dict(over)
@@ -226,7 +223,7 @@ def hoar_file(name: str, site: Site, start_col: dict, h0: int, forcing: np.ndarr
 TEACH_SETS = [
     ("north", {"aspect_deg": 0.0}),
     ("south", {"aspect_deg": 180.0}),
-    ("own-aspect", {"aspect_deg": -2.0}),  # replaced by the site's own aspect in teach_file: the computed sun should match the baked
+    ("own-aspect", {"aspect_deg": -2.0}),  # replaced by the site's own aspect in teach_file, so the computed sun should match the baked one
     ("hoar", {"hoar": 1.0, "hoar_gain": 2.5}),
     ("wind", {"wind_load": 1.0}),  # the slope as it faces (east-south-east): lee to a west wind
     ("wind-west", {"wind_load": 1.0, "aspect_deg": 270.0}),  # turned to face west: windward to it
@@ -236,8 +233,9 @@ TEACH_SETS = [
 
 
 def teach_file(name: str, site: Site, start_col: dict, h0: int, forcing: np.ndarray, ext: np.ndarray, sets: list[tuple[str, dict]], step_h: int):
-    """CPU runs with the teaching rules on, from a window's starting state: each hour's diagnostics and a stack every
-    step_h hours, for checks/live_check.mjs (the GPU must make the same)."""
+    """CPU runs with the teaching rules on, for checks/live_check.mjs: hourly diagnostics, and stacks every step_h
+    hours.
+    """
     outs, lays, rows = [], [], []
     for cid, over in sets:
         o = dict(over)
@@ -284,7 +282,7 @@ def main() -> int:
     write("edith", meta, [forcing, draw, state_vector(states[h0], h0), out, lay, ext])
     teach_file("edith-teach", site, states[h0], h0, forcing, ext, TEACH_SETS, 24)
     variants_file("edith-variants", site, states[h0], h0, forcing, [(cid, over, 0.0) for cid, name, over, where in bake.EDITH if where == "edith" and over])
-    # surface hoar: the switch on, and 5 mm crystals placed by hand on the crust the day after it froze and before the storm of 15 December
+    # surface hoar: grown, and 5 mm crystals placed on the crust before the storm of 15 December
     hoar_file("edith-hoar", site, states[h0], h0, forcing, [("hoar", {"hoar": 1.0}),
               ("placed-6dec", {"hoar_place_mm": 5.0, "hoar_place_h": float(LC.hour_of(sh, "2007-12-06T15:00") - h0)}),
               ("placed-14dec", {"hoar_place_mm": 5.0, "hoar_place_h": float(LC.hour_of(sh, "2007-12-14T12:00") - h0)})], 1)
@@ -304,7 +302,7 @@ def main() -> int:
         meta = common_meta(sh, site, info, P, a, b - a, 0.0, id=f"paradise-{yv}-live", name=f"Paradise, winter {yv}–{str(yv + 1)[2:]}, run live",
                            mark_step=-1, step_h=24, winter=yv, reference=[], baked=f"paradise-{yv}")
         write(f"paradise-{yv}", meta, [forcing[a - starts[0]: b - starts[0]], draw[a - starts[0]: b - starts[0]], state_vector(states[a], a)])
-        if yv == 2009:  # a winter whose buried hoar lasts (sim/README.md, surface hoar round 2)
+        if yv == 2009:  # a winter whose buried hoar lasts
             hoar_file("paradise-2009-hoar", site, states[a], a, forcing[a - starts[0]: b - starts[0]], [("hoar", {"hoar": 1.0, "release": 0.0})], 24)
 
     # ---------------------------------------------------------------- the crown, 1 October 2009 to 8 June 2010
@@ -332,7 +330,7 @@ def main() -> int:
     meta = common_meta(sh, site, info, P, h0, h1 - h0, 0.0, id="crown-live", name="The Ingraham Direct crown, Oct 2009 – June 2010, run live",
                        mark_step=LC.hour_of(sh, "2010-06-05T11:00") - h0, step_h=1, reference=["out"], baked="crown", ext=teach.EXT)
     write("crown", meta, [forcing, draw, state_vector(states[h0], h0), out, ext])
-    # with the hoar switch on too (its hourly diagnostics only: the crown's stacks every hour would be 3.6 MB)
+    # also with hoar growth on, hourly diagnostics only (hourly stacks would be 3.6 MB)
     variants_file("crown-variants", site, states[h0], h0, forcing, [(cid, over, share) for cid, name, over, share in bake.CROWN if over or share] + [("hoar", {"hoar": 1.0}, 0.0)])
     return 0
 

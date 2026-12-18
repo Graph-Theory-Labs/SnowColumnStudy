@@ -1,9 +1,5 @@
-// Lesson 5, weight on top: a storm slab. New snow adds weight faster than the snow beneath it gains strength; when
-// the pull beats the strength, the weakest layer gives. The block is lesson 4's ("Buried facets", live/bake_made.py) on
-// the day after its two storms. The learner says which part will give first, then piles weight on top with the research
-// page's load test (steel plates, as heavy as so much snow) and watches the new snow's strength against its pull fall
-// to 1, until a layer gives and the slab above it slides away; then the same test four days later. Every number in the
-// words is read from the block; every fact is on the claims sheet (course/claims.md).
+// Lesson 5: weight on top. The learner adds weight to lesson 4's block until a layer fails, the day after its storms
+// and again four days later.
 import { finishNav } from "./finish";
 import type { Lesson, LessonCtx, LessonStep } from "./course";
 import type { Part } from "./diagram";
@@ -17,10 +13,10 @@ const LOAD_SECONDS = 6; // the weight grows to what breaks the block over this l
 const NEW_COLOUR = "#8fc1ff";
 
 interface Outcome {
-  storm: boolean; // it gave in the storms' snow
-  name: string; // what gave
-  top: number; // m below the surface: the top of the layer that gave
-  kg: number; // kg/m² on top when it gave
+  storm: boolean; // it failed in the storms' snow
+  name: string; // what failed
+  top: number; // m below the surface: the top of the failed layer
+  kg: number; // kg/m² on top when it failed
 }
 
 const outcomes: (Outcome | null)[] = [null, null]; // the first test, the second
@@ -36,7 +32,7 @@ function stormsKg(ctx: LessonCtx, hs: Hours): number {
   return (ctx.engine.made()?.parts ?? []).filter((p) => p.from_h >= hs.stormFrom && p.to_h <= hs.stormTo).reduce((a, p) => a + p.snow_kg_m2, 0);
 }
 
-/** The storms' snow's weakest layer: its strength against the pull of everything above it, the test's load included. */
+/** Strength of the storm snow's weakest layer under everything above it, including the test's load. */
 function freshIndex(ctx: LessonCtx, hs: Hours, results: { rated: boolean; natural: number; top: number }[]): number | null {
   const h = Math.floor(ctx.engine.hour());
   let m = Infinity;
@@ -49,7 +45,7 @@ function freshIndex(ctx: LessonCtx, hs: Hours, results: { rated: boolean; natura
   return Number.isFinite(m) ? m : null;
 }
 
-/** The storms' snow marked on the block and bracketed in the diagram; the layer that gave, outlined, once it has. */
+/** Mark the storm snow on the block and diagram, and the layer that failed. */
 function show(ctx: LessonCtx, hs: Hours, gave: { top: number; bottom: number } | null) {
   const h = Math.floor(ctx.engine.hour());
   const w = where(ctx, hs, h);
@@ -65,7 +61,7 @@ function show(ctx: LessonCtx, hs: Hours, gave: { top: number; bottom: number } |
   ctx.engine.highlight(gave ? [gave.top, gave.bottom] : w.fresh ? [w.fresh.top, w.fresh.bottom] : null);
 }
 
-/** A bar for the new snow's strength against its pull: the full width is `max`, with a mark at 1 (it breaks). */
+/** A bar showing the new snow's strength, from 0 to `max`, with a mark at 1 where it breaks. */
 function bar(v: number | null, max: number): string {
   const x = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100)).toFixed(1)}%`;
   return `<div style="position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.08);margin:6px 0 4px">
@@ -154,7 +150,7 @@ function testStep(rail: string, which: 0 | 1, later: number, title: string, intr
             requestAnimationFrame(tick);
             return;
           }
-          // it gave: the slab above slides away
+          // it failed: the slab above slides away
           running = false;
           const born = h - (gaveL?.age ?? 0);
           outcomes[which] = {

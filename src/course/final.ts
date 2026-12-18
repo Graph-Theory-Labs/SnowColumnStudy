@@ -1,11 +1,5 @@
-// The final challenge, three slopes, one forecast: four storms in eleven days on west winds, a made-up forecast with two
-// avalanche problems, and three slopes from the same storms. They are made-up winters (live/bake_made.py's final-west,
-// final-south and final-east): lesson 1's facets on a rain crust, then lesson 9's storms on west winds, on slopes facing
-// west (into the wind), south (across it) and east (its lee). For each slope the learner says which of the forecast's
-// problems live there and what a skier's turn would do to the weak layer, then runs the research page's person test.
-// Last, the signs they'd have seen on the way up. No scores: every answer is explained. The numbers in the words are
-// read from the blocks when the challenge runs; the facts are on the claims sheet (course/claims.md, "Final
-// challenge").
+// The final challenge: a made-up forecast, and three slopes (facing west, south and east) after the same four storms.
+// For each slope the learner says which problems it has and what a skier would do, then runs the test.
 import type { Lesson, LessonCtx, LessonStep } from "./course";
 import { FINAL } from "./content";
 import { finishNav } from "./finish";
@@ -13,13 +7,12 @@ import { person } from "./lesson8";
 import { cap, startNav, WORDS } from "./ui";
 import { cmq, lenM, lineq } from "./units";
 
-/** The morning the challenge is set on: 10:00, the day after the fourth storm (local time: the made-up winters start
- * at local midnight). The forecast's words are written for this hour. */
+/** 10:00 on the day after the fourth storm (winters start at local midnight). The forecast text assumes this hour. */
 export const HOUR = 682;
 /** A skier's turn: Gaume and Reuter's skier weighting the skis, N/m (lessons 7 and 8). */
 const TURN = 1950;
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
-/** How long a slope may take to load before the learner is told so and offered another try, ms. */
+/** ms to wait for a slope before offering another try. */
 const LONG = 20000;
 const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away round the pit
 
@@ -42,7 +35,7 @@ const SLOPES: Slope[] = [
   { key: "east", made: "final-east", title: "East-facing slope", sub: "The wind's lee", problems: ["wind", "persistent"] },
 ];
 
-/** The made-up forecast's two problems. Rose bands: 0 below treeline, 1 near, 2 above; aspects from north, clockwise. */
+/** The forecast's two problems. Rose bands: 0 below treeline, 1 near, 2 above; aspects clockwise from north. */
 const PROBLEMS: { key: Problem; name: string; how: string; where: string; on: (band: number, i: number) => boolean; words: (days: number) => string }[] = [
   {
     key: "wind", name: "Wind slab", how: "Likely · small to large", where: "north-east to south-east",
@@ -59,7 +52,7 @@ const PROBLEMS: { key: Problem; name: string; how: string; where: string; on: (b
 const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
 const NAMES = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
 
-/** A forecast rose, as lesson 12 draws it: aspects round the circle, above treeline the outer ring. */
+/** A forecast rose: aspects round the circle, above treeline outermost. */
 function rose(p: (typeof PROBLEMS)[number]): string {
   const cx = 86;
   const cy = 86;
@@ -84,7 +77,7 @@ function rose(p: (typeof PROBLEMS)[number]): string {
   return s + `</svg>`;
 }
 
-/** What a slope's block says at the hour: its depth, the facets, the wind's snow, and what a person's load breaks. */
+/** What the block shows on a slope: depth, facets, wind-moved snow, and what a person's load breaks. */
 interface Reading {
   depth: number; // m
   facets: { top: number; bottom: number } | null; // the first facets from the top
@@ -177,14 +170,13 @@ function slopeStep(s: Slope, k: number): LessonStep {
       let r: Reading | null = readings.get(s.key) ?? null;
       let ready = false;
       let running = false;
-      // loading the slope: its winter run, then its layers rated. A failure (or a wait past LONG) says so, with a way
-      // to try again, rather than leave the button grey
+      // load the slope's winter and rate its layers. On failure, or after LONG, offer to try again
       let stage: "run" | "read" | "slow" | "failed" = "run";
       let why = "";
       ctx.diagram(null);
       const angle = () => Math.round(ctx.engine.slopeDeg());
       const show = () => {
-        // after the test: the slab and the layer it broke on, on the block and in the diagram
+        // after the test: mark the slab and the failed layer on the block and diagram
         const w = r?.runs;
         if (!a.ran || !w) {
           ctx.diagram([]);
@@ -268,8 +260,8 @@ function slopeStep(s: Slope, k: number): LessonStep {
           draw();
         }, LONG);
         try {
-          // the slope's own winter. The engine queues a run asked for while another is going (and says so), so ask
-          // once and wait until the block is this slope's before reading it; asking again would restart the run
+          // The engine queues a run requested during another, so ask once and wait until this slope's block is
+          // showing. Asking again would restart it.
           if (ctx.engine.made()?.id !== s.made) {
             await ctx.engine.setCase("live-made", 0, { made: s.made });
             if (!live()) return;

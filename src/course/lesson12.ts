@@ -1,9 +1,5 @@
-// Lesson 12, avalanche problems: forecasts describe the danger as a rating on five levels and, behind it, avalanche
-// problems: what kind, where, how likely and how big. Each slab problem is something the learner has made in the block.
-// The learner names four blocks from earlier lessons (a storm slab, a wind slab, a persistent slab and a wet slab: the
-// made-up winters at those lessons' hours), reads a made-up forecast's rose for where a wind slab problem sits, and
-// meets the other problems in a few words. The danger scale's levels are named here only. Every
-// fact is on the claims sheet (course/claims.md).
+// Lesson 12: avalanche problems. The learner names the problem in four blocks from earlier lessons, then reads a
+// made-up forecast's rose. This is the only lesson that names the danger levels.
 import type { Lesson, LessonCtx } from "./course";
 import { ask, field, remember, startNav } from "./ui";
 import { cmq } from "./units";
@@ -31,7 +27,7 @@ const BLOCKS: Block[] = [
   { made: "rain", hour: (c) => partNoon(c, "rain-a"), what: "Rain on yesterday's new snow (lesson 11): water soaking into the slab.", right: 3, why: "Water weakening the snow under a slab: a wet slab." },
 ];
 
-/** The made-up forecast's rose: aspects round, elevation bands in (above treeline outside), the wind slab shaded. */
+/** The forecast's rose with the wind slab shaded (above treeline outermost). */
 function rose(): string {
   const cx = 86;
   const cy = 86;

@@ -1,22 +1,19 @@
-// Where a frame of the Snow Column Demonstration spends its time, headless on an RTX 3090: the harness
-// of the Mt. Rainier Avalanche Simulator, adapted. It changes nothing in the page: it wraps the page's WebGPU calls and its frame
-// callback from outside.
+// GPU and CPU time per frame, measured from outside by wrapping the page's WebGPU calls.
+//   node checks/perf.mjs <url> <case> <out.json> [key=value ...]
+//   node checks/perf.mjs http://127.0.0.1:8000/ still checks/out-perf/still.json "q=cond=asis;hour=1150" target=9
 //
-//   node checks/perf.mjs <base-url> <case> <out.json> [key=value ...]
-//   node checks/perf.mjs http://127.0.0.1:5213/ still checks/out-perf/still.json q=cond=asis;hour=1150 target=9
-//
-// Cases: still (the view the query opens, paused), play (playing, a day a second), orbit (paused, the
-// camera turned round the block every frame).
-// Keys: preset=desktop|mac|phone|laptop1x (desktop: 1,280 x 800 at a pixel ratio of 2), secs=8 (the
-//       window), warm=3 (seconds before it), q=a=1;b=2 (the page's query), ts=1 (GPU timestamps per
-//       pass), inside=1 (and per draw inside the passes), uncapped=0, extra=flag1,flag2, and the
-//       filler: target=9 (ms) or load=N (it holds the 3090 at its full clock).
+// Cases: still (paused), play, orbit (paused, camera turning).
+// Keys:
+//   preset=desktop|mac|phone|laptop1x
+//   secs=8, warm=3    length of the window, and the wait before it
+//   q=a=1;b=2         the page's query
+//   ts=1, inside=1    GPU timestamps per pass, and per draw
+//   target=9, load=N  filler work in ms or loops, to hold the GPU at full clock
+//   uncapped=0, extra=flag1,flag2
 
 import { spawn } from "node:child_process";
 import { writeFileSync } from "node:fs";
-import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan", "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist", "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { GPU_ARGS, launch } from "./browser.mjs";
 
 const [base, which, outPath, ...kv] = process.argv.slice(2);
 const opt = { load: "0", target: "0", q: "", preset: "desktop", secs: "8", warm: "3", ts: "1", inside: "1", insideCompute: "0", prof: "0", uncapped: "0", extra: "" };
@@ -40,7 +37,7 @@ const query = (() => {
 const args = [...GPU_ARGS, "--enable-webgpu-developer-features"];
 if (opt.uncapped === "1") args.push("--disable-gpu-vsync", "--disable-frame-rate-limit");
 if (opt.extra) args.push(...opt.extra.split(","));
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args });
+const browser = await launch(args);
 const page = await browser.newPage(PRESETS[opt.preset]);
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
@@ -268,13 +265,13 @@ await page.addInitScript((o) => {
         const ub = S.dev.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
         S.fill = { pipe, ub, bind: S.dev.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: buf } }, { binding: 1, resource: { buffer: ub } }] }) };
       }
-      // a fixed size (load = loop count), or enough to bring the frame's GPU work up to ``target`` ms
-      // (about 1,660 loops a millisecond at the 3090's full clock, with the count read from a uniform)
+      // fixed size (load = loop count), or enough to bring the frame's GPU work to `target` ms (about 1,660 loops per
+      // ms on an RTX 3090)
       const last = S.ts.length ? S.ts[S.ts.length - 1].passes.reduce((a, p) => a + p.ms, 0) : S.lastWork ?? 2;
       if (S.ts.length) S.lastWork = last;
       const n = o.target > 0 ? Math.round(1660 * Math.max(0.3, o.target - last)) : Math.round(o.load / 10);
       S.dev.queue.writeBuffer(S.fill.ub, 0, new Uint32Array([n, 0, 0, 0]));
-      // only once the frame's own work is done, so the two never overlap on the GPU
+      // only after the frame's own work, so the two don't overlap
       const queue = this;
       this.onSubmittedWorkDone().then(() => {
         const e = S.dev.createCommandEncoder();

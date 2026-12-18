@@ -1,37 +1,17 @@
-// The loading screen (src/loading.ts) at full speed and on throttled connections, on a desktop and a phone: it shows
-// from the first paint with the page's panels hidden under it; its bar only goes forward; every part it lists ends;
-// the bytes it counts are the bytes the browser fetched, and each part's time covers its files' downloads; it goes
-// once the first view is drawn and the panels come up. Mount Rainier and the land round it come after the first view
-// on a slow connection (the readout says they are coming) and fade in, and are in the first view when they came in
-// time. A missing file the first view needs shows as a failure with a way to try again; a missing mountain leaves the
-// page working and says so; without WebGPU the screen steps aside for the page's own message. Screenshots part way go
-// to the output folder.
-//
-//   node checks/loading.mjs out-dir [only-cases-whose-name-has-this]
-//
-// Serves dist/ on 127.0.0.1:5216 (on an RTX 3090, with GPU flags).
+// The loading screen at full speed and on throttled connections, on desktop and phone: the bar only moves forward,
+// byte counts match the browser's, the far terrain fades in late on a slow line, and missing files or no WebGPU are
+// reported. Saves screenshots.
+//   node checks/loading.mjs [out-dir] [name-filter]
 
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch, serve } from "./browser.mjs";
 
 const here = new URL("..", import.meta.url).pathname;
 const out = process.argv[2] ?? `${here}checks/out-loading`;
 const only = process.argv[3] ?? "";
 mkdirSync(out, { recursive: true });
-const PORT = process.env.SNOWBLOCK_PORT ?? "5216"; // another port with SNOWBLOCK_PORT=
-const server = spawn("python3", ["-m", "http.server", PORT, "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-const base = `http://127.0.0.1:${PORT}/`;
-for (let i = 0; i < 50; i++) {
-  try {
-    if ((await fetch(base)).ok) break;
-  } catch {}
-  await new Promise((r) => setTimeout(r, 100));
-}
+const base = await serve(process.env.SNOWBLOCK_PORT ?? 5216);
 
 let failures = 0;
 const fail = (name, msg) => {
@@ -39,7 +19,7 @@ const fail = (name, msg) => {
   console.log(`[${name}] FAIL ${msg}`);
 };
 
-// name, megabits a second (0: as fast as it goes), latency (ms), phone, query, shots (ms after the start)
+// name, Mbit/s (0: unthrottled), latency (ms), phone, query, screenshot times (ms)
 const CASES = [
   ["full", 0, 0, false, "?lab", []],
   ["20mbit", 20, 40, false, "?lab", [300, 1200]],
@@ -48,7 +28,7 @@ const CASES = [
   ["crown-20mbit", 20, 40, false, "?cond=crown&hour=395", [1200]],
 ];
 
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 for (const [name, mbit, lat, phone, q, shots] of CASES) {
   if (!name.includes(only)) continue;
   const page = await browser.newPage({ viewport: phone ? { width: 402, height: 874 } : { width: 1440, height: 900 }, deviceScaleFactor: phone ? 3 : 1, isMobile: phone, hasTouch: phone });
@@ -60,7 +40,7 @@ for (const [name, mbit, lat, phone, q, shots] of CASES) {
   await cdp.send("Network.enable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   if (mbit) await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: lat, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: (mbit * 1e6) / 8 });
-  // watch it from inside the page: the bar, the rows and the panels, every 50 ms from the first script on
+  // sample the bar, rows and panels every 50 ms from the first script on
   await page.addInitScript(() => {
     const w = window;
     w.__seen = [];
@@ -93,9 +73,8 @@ for (const [name, mbit, lat, phone, q, shots] of CASES) {
     await page.close();
     continue;
   }
-  // the mountain: in the first view, or still coming (the readout says so) and then faded in
-  // (whether it came late is the renderer's own record; the readout's line is read now, which is soon after the first
-  // view only when no screenshots were taken first)
+  // The far terrain: in the first view, or still coming and then faded in. The renderer records which; the readout is
+  // only a reliable guide when no screenshots were taken first.
   const atFirst = await page.evaluate(() => ({ m: window.__snow.mountain(), bg: document.getElementById("bg").textContent }));
   try {
     await page.waitForFunction(() => window.__snow.mountain().shown >= 1, null, { timeout: 120000, polling: 50 });
@@ -150,7 +129,7 @@ for (const [name, mbit, lat, phone, q, shots] of CASES) {
       if (row.t0 > e.start + 30 || row.t1 < e.end - 5) fail(name, `"${row.label}" ${row.t0.toFixed(0)}–${row.t1.toFixed(0)} ms doesn't cover ${f} ${e.start.toFixed(0)}–${e.end.toFixed(0)} ms`);
     }
   }
-  // how good the guesses of the time left were: each against when the downloads really ended
+  // the time-left estimates against when the downloads really ended
   const lastByte = Math.max(...tl.rows.filter((row) => row.files.length && !row.later).map((row) => row.t1));
   const guesses = seen.map((s) => ({ t: s.t, left: Number((s.sum.match(/about ([\d.]+) s to go/) ?? [])[1]) })).filter((g) => Number.isFinite(g.left));
   if (guesses.length) {
@@ -175,7 +154,7 @@ for (const [name, mbit, lat, phone, q, shots] of CASES) {
   await page.close();
 }
 
-// a missing file the first view needs: the screen says so and offers to try again; the panels stay hidden
+// a missing file the first view needs: the screen offers to try again and the panels stay hidden
 if ("missing".includes(only) || !only) {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await page.route("**/near-edith.bin.gz", (route) => route.fulfill({ status: 404, body: "not here" }));
@@ -190,7 +169,7 @@ if ("missing".includes(only) || !only) {
     fail("missing", "no failure shown");
   }
   await page.close();
-  // a missing mountain: the first view comes all the same, and the readout says the mountain didn't
+  // a missing mountain: the first view still comes, and the readout says so
   const p2 = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await p2.route("**/overview.bin.gz", (route) => route.fulfill({ status: 404, body: "not here" }));
   await p2.goto(base + "?play=0");
@@ -207,7 +186,7 @@ if ("missing".includes(only) || !only) {
 }
 await browser.close();
 
-// no WebGPU (Chromium without its flags here has no adapter): the loading screen steps aside for the page's message
+// no WebGPU (Chromium without the flags): the page's own message shows instead
 if ("nogpu".includes(only) || !only) {
   const plain = await chromium.launch({ headless: true });
   const page = await plain.newPage({ viewport: { width: 1440, height: 900 } });
@@ -223,6 +202,5 @@ if ("nogpu".includes(only) || !only) {
   }
   await plain.close();
 }
-server.kill();
 console.log(failures ? `${failures} failures` : "all loading checks pass");
 process.exit(failures ? 1 : 0);

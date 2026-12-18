@@ -1,7 +1,6 @@
-// The course (?learn): a course map and a lesson player over the Snow Column Demonstration. The page's engine (the
-// model run, the block, the camera, the load test) is driven through CourseEngine, which main.ts hands over; the
-// research page's own panels are hidden. Progress stays in this browser (localStorage):
-// nothing is sent anywhere.
+// The course map and lesson player. Lessons drive the page through CourseEngine, which main.ts provides. Numbers in
+// the lesson text are read from the block when the lesson runs. Progress is kept in localStorage. The facts come from
+// course/sources.md.
 import { type CourseLayer, diagramSvg, legendHtml, type Part, runsOf } from "./diagram";
 import { COURSE_NAME, FINAL, FINAL_INFO, UNITS, type LessonInfo } from "./content";
 import { finalChallenge } from "./final";
@@ -35,42 +34,41 @@ export interface CoursePose {
   cosS: number;
   width: number; // the canvas, CSS px
   height: number;
-  aboveLand: number; // how far the eye is above the land under it, m (Infinity within 30 m of the block, or off the near square)
+  aboveLand: number; // m from the eye to the terrain below it (Infinity within 30 m of the block, or off the near square)
 }
 
 export interface CourseEngine {
   cam: { yaw: number; pitch: number; dist: number };
   canvas: HTMLCanvasElement;
-  /** A baked case (or a live one, "live-edith"; a made-up winter, "live-made" with `made`) at an hour of its run, with
-   * the study's settings or the lesson's. */
+  /** Show a baked case, a live one ("live-edith") or a made-up winter ("live-made" with `made`) at an hour of its
+   * run. */
   setCase(id: string, hour: number, opts?: { made?: string; settings?: Record<string, number> }): Promise<boolean>;
   setHour(h: number): void;
   hour(): number;
   hours(): number;
-  /** The made-up winter running (or, once they're loaded, another by its id), with its spells in order and the hours
-   * each takes, and lesson 3's week between two storms; or null. */
+  /** The current made-up winter (or another by id, once loaded): its spells and their hours, and lesson 3's week; or
+   * null. */
   made(id?: string): { id: string; name: string; week: { spells: string[]; from_h: number; to_h: number } | null; parts: MadePart[] } | null;
   /** The running live case's setting by column.PARAMS name (NaN for a baked case). */
   param(name: string): number;
-  /** The part of the screen the block should be framed in: px taken by the course's cards on each side. */
+  /** px taken by the course's cards on each side; the block is framed in the rest. */
   inset(v: { l: number; r: number; t: number; b: number } | null): void;
-  /** Layers to outline on the block: m below the surface, top and bottom (the pointer's own pick wins). */
+  /** Outline layers on the block: top and bottom, m below the surface. A hovered layer takes priority. */
   highlight(r: [number, number] | null): void;
   labels(on: boolean): void;
   view(mode: number): void;
   /** An hour's layers from the surface down (this hour's by default). */
   layers(h?: number): CourseLayer[];
-  /** The layer the model rates weakest (index into layers()) under its own weight, or under a person; -1 none. */
+  /** Index of the weakest layer under its own weight, or under a person; -1 if none. */
   weakest(under?: "own" | "person"): number;
   kindName(kind: number, cause: number): string;
-  /** Each layer's strength against the pull of the snow above it at an hour: the model's natural index from the GPU
-   * load test, with nothing added on top, from the surface down (rated false where the model doesn't rate it). */
+  /** Each layer's natural index at an hour, from the surface down, with nothing added on top (`rated` is false where
+   * the model doesn't rate it). */
   rate(h: number, opts?: { angle?: number; extra?: number; line?: number }): Promise<Rated[]>;
-  /** The research page's load test at the hour on the screen ("weight": weight on top until a layer gives and the slab
-   * slides), its load grown over `seconds`; what it found, or null. */
+  /** Run the snow lab's load test at the current hour, the load growing over `seconds`. Returns what failed, or null. */
   test(kind: "weight" | "skier" | "remote", seconds?: number): Promise<{ phase: string; layer: number; failDepth: number; target: number; text: string } | null>;
-  /** The test running: its phase, the load on now (kg/m² for weight), what will give, and each layer's index with that
-   * load (the frame's own ratings), from the surface down; or null. */
+  /** The running test: its phase, current load (kg/m² for weight), what will fail, and each layer's index under that
+   * load; or null. */
   testState(): { kind: string; phase: string; shown: number; target: number; layer: number; failDepth: number; results: { rated: boolean; natural: number; top: number; dz: number }[] } | null;
   stopTest(): void;
   /** An hour's reading of the model by name (data.ts's step fields: "natural_min", "skier_min", "depth_m", ...). */
@@ -81,7 +79,7 @@ export interface CourseEngine {
   onFrame(cb: (() => void) | null): void;
 }
 
-/** A layer as the load test rates it (loadtest.ts's LayerResult; `natural` is its index with nothing on top). */
+/** A layer as rated by the load test (LayerResult in loadtest.ts). */
 export interface Rated {
   rated: boolean;
   natural: number;
@@ -128,16 +126,15 @@ export interface LessonCtx {
   diagram(parts: Part[] | null, title?: string, sub?: string): void;
   marks(list: Mark[] | null): void;
   sketch(svg: string | null): void;
-  /** Ease the camera to a view over `seconds` (a fly-in from far off eases in the logarithm of distance). */
+  /** Ease the camera to a view over `seconds` (long flights ease in log distance). */
   fly(to: { yaw: number; pitch: number; dist: number }, seconds: number, from?: { yaw: number; pitch: number; dist: number }): Promise<void>;
-  /** Run the winter on to an hour at so many hours a second, calling back each frame; resolves false if stopped. */
+  /** Play the winter to an hour at a given speed, calling back each frame. Resolves false if stopped. */
   play(to: number, perSecond: number, tick?: (h: number) => void): Promise<boolean>;
   stop(): void;
   next(): void;
   back(): void;
   finish(): void;
-  /** Call back when the units switch (for a drawing with a scale; the words switch by themselves). Dropped as the step
-   * is left. */
+  /** Called when the units switch, for drawings with a scale. Removed when the step ends. */
   onUnits(f: () => void): void;
   /** The step's place: the lesson's rail and its eyebrow. */
   eyebrow: string;
@@ -151,7 +148,7 @@ export interface LessonStep {
 
 export interface Lesson {
   n: number;
-  /** The case and hour the lesson opens on (a made-up winter's id in `made`), set while the course map covers the view. */
+  /** The case and hour the lesson opens on, set while the map still covers the view. */
   at: { id: string; hour: number; made?: string; settings?: Record<string, number> };
   steps: LessonStep[];
 }
@@ -163,7 +160,7 @@ const LESSONS: Record<number, Lesson> = {
 /** "1", "1 and 2", "1, 2 and 3". */
 const andList = (xs: (string | number)[]) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}`);
 const KEY = "snowcourse.v1";
-/** The lessons' thumbnails' version (checks/thumbs.mjs renders them): bumped when they're redone, so browsers fetch them again. */
+/** Version of the lesson thumbnails. Bump it after running checks/thumbs.mjs so browsers fetch them again. */
 const THUMBS_V = 3;
 const BASE_VIEW = { yaw: 18, pitch: 6, dist: 3.6 };
 
@@ -231,14 +228,14 @@ export function startCourse(engine: CourseEngine, params: URLSearchParams) {
   card.setAttribute("aria-live", "polite");
   const panel = el("aside", "c-panel glass");
   const map = el("div", "c-map");
-  // the glossary: a popover (the browser closes it on Escape or a tap outside), its list rewritten for each lesson
+  // the glossary popover; its list is rebuilt for each lesson
   const gloss = el("div", "c-gloss glass", `<div class="c-gloss-h"><b>Glossary</b><button type="button" class="c-gloss-x" popovertarget="c-gloss" popovertargetaction="hide" aria-label="Close the glossary">✕</button></div><div class="c-gloss-list"></div>`);
   gloss.id = "c-gloss";
   gloss.setAttribute("popover", "");
   gloss.setAttribute("role", "dialog");
   gloss.setAttribute("aria-label", "Glossary");
   const glossList = gloss.querySelector<HTMLElement>(".c-gloss-list")!;
-  // a linked word in a card opens the glossary at its entry, marked; the Glossary button opens it at the top
+  // a linked word opens the glossary at its entry; the Glossary button opens it at the top
   const showTerm = (key: string) => {
     if (!gloss.matches(":popover-open")) gloss.showPopover();
     glossList.querySelectorAll(".c-ge.on").forEach((e) => e.classList.remove("on"));
@@ -251,7 +248,7 @@ export function startCourse(engine: CourseEngine, params: URLSearchParams) {
     const t = (ev.target as HTMLElement).closest<HTMLElement>(".c-term");
     if (t?.dataset.term) showTerm(t.dataset.term);
   });
-  // closing leaves it at the top, unmarked (while it still shows: a hidden list keeps its scroll but can't be moved)
+  // scroll back to the top before closing, because a hidden list can't be scrolled
   gloss.addEventListener("beforetoggle", (ev) => {
     if ((ev as Event & { newState?: string }).newState !== "closed") return;
     glossList.scrollTop = 0;
@@ -288,8 +285,8 @@ export function startCourse(engine: CourseEngine, params: URLSearchParams) {
   ro.observe(panel);
   window.addEventListener("resize", reframe);
 
-  // ------------------------------------------------------------ the top bar on one line: the step names go to dots
-  // (always on a phone), then the gaps narrow, then, if the bar still runs off the screen, the course's name goes
+  // ------------------------------------------------------------ the top bar
+  // Fit it on one line: the step names become dots, then the gaps narrow, then the course's name goes.
   const fitTop = () => {
     top.classList.remove("c-tight", "c-bare");
     top.classList.toggle("c-dots", phone());
@@ -300,7 +297,7 @@ export function startCourse(engine: CourseEngine, params: URLSearchParams) {
     for (const c of ["c-dots", "c-tight", "c-bare"]) if (over()) top.classList.add(c);
   };
   window.addEventListener("resize", fitTop);
-  // the bar sits over the course map, so the units switch works there too; once the map scrolls, a band behind the bar
+  // keep the bar over the course map, so the units switch works there too
   map.addEventListener("scroll", () => top.classList.toggle("c-over", map.scrollTop > 2), { passive: true });
 
   // ------------------------------------------------------------ the marks on the block's edge
@@ -333,7 +330,7 @@ export function startCourse(engine: CourseEngine, params: URLSearchParams) {
     }
     if (!Number.isFinite(lx)) return;
     const ins = insets() ?? { l: 0, r: 0, t: 0, b: 0 };
-    // the tags first, to measure them: they go on the side of the block with room for them, else the roomier side
+    // measure the tags first, then put them on the side with more room
     tags.innerHTML = "";
     const els = marks.map((m) => {
       const t = el("div", `c-tag${m.on ? " on" : ""}`, m.label);

@@ -1,16 +1,12 @@
-"""Does the snow model hold up in single precision? A trial on the CPU before any of it is ported to the GPU.
+"""Does the snow model hold up in single precision? A CPU trial made before porting it to the GPU.
 
     python -I web/snowblock/live/f32_trial.py
 
-(from the avalanche study's root, in the study's Python environment, with numba, matplotlib and pyproj). The study's column (``sim/column.py``) keeps its state in float64. A GPU keeps it
-in float32. Here the same column is run twice through ``column.step``: once as the study runs it, and once with
-every state array (layers, the column's running values, the work rows and the diagnostics) held in float32, so
-the state is rounded to single precision at every store, hour after hour, as it would be on the GPU. (numba
-still does each sum in float64 before the store; the GPU's own float32 arithmetic is the next check, against
-the ported kernel.) Three cases, as ``sim/layer_cases.py`` runs them: the Edith Creek look-alike to
-24 December 2007, Paradise's flat column over the whole record, and the 2010 crown to 8 June 2010.
+Run from the avalanche study's root (see "Rebuilding the data" in the README). Runs ``column.step`` twice: in
+float64, and with every state array stored as float32, as on a GPU. (numba still does each sum in float64 before
+storing it.) Cases: Edith Creek to 24 December 2007, Paradise over the whole record, and the crown to 8 June 2010.
 
-Writes ``live/f32_trial.json``: per case, how far the float32 run strays from the float64 one.
+Writes ``live/f32_trial.json``: how far the float32 run strays from the float64 one, per case.
 """
 
 from __future__ import annotations

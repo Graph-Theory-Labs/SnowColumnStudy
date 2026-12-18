@@ -100,8 +100,8 @@ losing your place in the lesson. Crystal sizes stay in millimetres, as US foreca
 
 **Glossary.** A Glossary button in the top bar opens the course's 53 terms. The current
 lesson's terms come first. The first time a glossary word appears on a card, it is a link that
-opens the glossary at that entry. The definitions are written from the Avalanche Encyclopedia
-entries quoted in `claims.md`.
+opens the glossary at that entry. The definitions are written from the
+entries listed in [`sources.md`](sources.md).
 
 ## Design choices
 
@@ -110,9 +110,9 @@ entries quoted in `claims.md`.
 - **Danger levels:** the five danger levels are named in lesson 12 only, not in the glossary
   or anywhere else.
 - **No "this is not a forecast" disclaimer.** It's a curriculum, not a forecast.
-- **Sourced claims:** every factual sentence is listed in [`claims.md`](claims.md) with its
-  source. Numbers about the snow are read from the block when the lesson runs, so the text
-  follows the model if a winter changes.
+- **Sources:** the facts come from the pages listed in [`sources.md`](sources.md). Numbers
+  about the snow are read from the block when the lesson runs, so the text follows the model
+  if a winter changes.
 
 ## Checks
 

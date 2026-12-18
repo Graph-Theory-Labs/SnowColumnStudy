@@ -1,11 +1,5 @@
-// Lesson 4, burying it: a weak layer becomes a problem once a slab sits on it, and buried facets stay weak for weeks
-// while the new snow above them bonds within days. The block is the made-up winter "Buried facets"
-// (live/bake_made.py): lesson 1's winter, in which a cold, clear spell faceted a dusting of snow on a rain crust and two
-// storms buried it, run on for ten more days of mild, cloudy weather with flurries. The learner predicts how strong the
-// facets will be ten days on, watches the storms bury them, then runs the days on while a chart follows the new snow's
-// strength and the facets', each against the pull of the snow above it: the model's own index, read at each noon from
-// the load test on the GPU. Every number in the words is read from the block; every fact is on the claims sheet
-// (course/claims.md).
+// Lesson 4: burying it. Two storms bury lesson 1's facets, then ten mild days follow ("buried"). A chart compares the
+// strength of the new snow and of the facets, read from the GPU load test at each noon.
 import { finishNav } from "./finish";
 import type { Lesson, LessonCtx, Mark } from "./course";
 import type { CourseLayer, Part } from "./diagram";
@@ -15,7 +9,7 @@ import { cmq } from "./units";
 const NEAR = { yaw: 12, pitch: 8, dist: 2.3 };
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
 const NOON = 12; // the winters' hours start at local midnight: the lesson stops at noon, in daylight
-const DAYS = 10; // noons after the storms the chart follows (in this thin snowpack the newest snow starts to facet itself a day later)
+const DAYS = 10; // noons charted after the storms (a day later the newest snow starts to facet too)
 const STORM_PER_SECOND = 30;
 const RUN_SECONDS = 6; // the ten days run on in about this long
 const NEW_COLOUR = "#8fc1ff";
@@ -73,8 +67,7 @@ export function hoursOf(ctx: LessonCtx): Hours | null {
 const spanOf = (ls: CourseLayer[]): Span | null =>
   ls.length ? { top: ls[0].top, bottom: ls[ls.length - 1].bottom, cm: ls.reduce((a, l) => a + (l.bottom - l.top), 0) * 100 } : null;
 
-/** The block at hour h as the lesson talks about it: the new snow (what fell in the storms' hours: its age tells when),
- * the facets (the first run of faceted snow under it that was there before the storms) and what they lie on. */
+/** The block at hour h: the storms' new snow (found by age), the facets beneath it, and what they lie on. */
 export function where(ctx: LessonCtx, hs: Hours, h: number) {
   const L = ctx.engine.layers(h).filter((l) => l.kind !== 6);
   const born = (l: CourseLayer) => h - l.age;
@@ -95,8 +88,7 @@ export function where(ctx: LessonCtx, hs: Hours, h: number) {
   };
 }
 
-/** The new snow's and the facets' strength against the pull of the snow above them at hour h, from the GPU load test:
- * the weakest rated layer of each. */
+/** Strength of the weakest rated layer in the new snow and in the facets at hour h. */
 async function reading(ctx: LessonCtx, hs: Hours, h: number, day: number): Promise<Reading> {
   const L = ctx.engine.layers(h);
   const R = await ctx.engine.rate(h);
@@ -113,7 +105,7 @@ async function reading(ctx: LessonCtx, hs: Hours, h: number, day: number): Promi
   return { day, h, storm: Number.isFinite(storm) ? storm : null, facets: Number.isFinite(facets) ? facets : null };
 }
 
-/** The new snow and the facets, marked on the block and bracketed in the diagram; the facets outlined. */
+/** Mark the new snow and the facets on the block and diagram. */
 function show(ctx: LessonCtx, hs: Hours, h: number) {
   const w = where(ctx, hs, Math.floor(h));
   const parts: Part[] = [];
@@ -132,7 +124,7 @@ function show(ctx: LessonCtx, hs: Hours, h: number) {
   ctx.engine.highlight(w.facets ? [w.facets.top, Math.max(w.facets.bottom, w.facets.top + 0.01)] : null);
 }
 
-/** The chart: each one's strength against the pull of the snow above it, day by day, as far as `upTo`; a line at 1. */
+/** The strength chart as far as `upTo`, with a line at 1. */
 function chart(rs: Reading[], upTo: number, mark: number | null): string {
   const W = 352;
   const H = 168;
@@ -164,7 +156,7 @@ function chart(rs: Reading[], upTo: number, mark: number | null): string {
   return s + `</svg>`;
 }
 
-/** What the ten days showed, in words, from the readings. */
+/** Describe what the ten days showed. */
 function resultWords(rs: Reading[], sinceCm: number): string {
   const first = rs[0];
   const last = rs[rs.length - 1];

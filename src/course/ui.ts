@@ -1,5 +1,4 @@
-// The course's shared pieces for lessons 6 onward: a question card with its answers explained, the plain nav, and
-// small helpers for numbers.
+// Shared pieces for lessons 6 onward: question card, navigation and number helpers.
 import type { LessonCtx } from "./course";
 import { finishNav } from "./finish";
 
@@ -36,7 +35,7 @@ export interface Ask {
   finish?: number; // this is lesson `finish`'s last card: the finish buttons instead
 }
 
-/** A question card: the answers as buttons, each explained once one is picked, then the feedback and the way on. */
+/** A question card: each answer is explained once one is picked. */
 export function ask(ctx: LessonCtx, o: Ask) {
   const right = new Set(Array.isArray(o.right) ? o.right : [o.right]);
   const draw = (picked: number | null) => {
@@ -79,7 +78,7 @@ export interface CardsOpts {
   lead: string;
   hint: string;
   cards: WinterCard[];
-  /** The hours to play in a card's winter (it's on the block when these are asked). */
+  /** Hours to play in a card's winter (called once it's on the block). */
   span(ctx: LessonCtx): [number, number];
   /** What a card's winter shows, once played: html for the result box. */
   measure(ctx: LessonCtx, card: WinterCard): Promise<string> | string;
@@ -92,7 +91,7 @@ export interface CardsOpts {
   camera?: { yaw: number; pitch: number; dist: number };
 }
 
-/** Pick a card: its winter runs on the GPU and plays over its span; what it shows is kept and compared. */
+/** Run the picked card's winter on the GPU, play it, and keep the result for comparison. */
 export function winterCards(ctx: LessonCtx, o: CardsOpts) {
   let running: WinterCard | null = null;
   const draw = (shown: WinterCard | null) => {

@@ -1,24 +1,9 @@
-// The hosted copy (or any base): the page loads under the host's security headers at both
-// its addresses, with and without the closing slash, with no failed request, no HTTP error, no
-// content-security-policy report and no page error; it carries its <base> and its noindex, nofollow
-// tag (unlisted since it went up on 9 Dec 2026); the files come with the headers the page needs (the
-// gzipped files with no Content-Encoding, since the page unpacks them itself); the panel's Data link
-// reaches about.txt at both addresses; Mount Rainier and the land round the block come in; and a live
-// run with surface hoar placed by hand says so. The numbers themselves are check.mjs's and
-// live_check.mjs's, which take the same base:
-//
-//   node checks/site.mjs [base, default https://graphtheorylabs.com/snowcolumn/] [out-dir]
-//   node checks/check.mjs checks/out-site-check https://graphtheorylabs.com/snowcolumn/
-//   node checks/live_check.mjs https://graphtheorylabs.com/snowcolumn/
-//
-// Exits non-zero on any failure. Headless Chrome through Playwright, on the 3090.
+// The hosted page, with and without its trailing slash: no failed requests, CSP reports or page errors; the <base>
+// and noindex tags; file headers; the data credits; the far terrain; and a live run.
+//   node checks/site.mjs [url] [out-dir]
 
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch } from "./browser.mjs";
 
 const here = new URL("..", import.meta.url).pathname;
 const [base = "https://graphtheorylabs.com/snowcolumn/", out = `${here}checks/out-site`] = process.argv.slice(2);
@@ -45,7 +30,7 @@ for (const f of ["main.js.map"]) {
   await r.arrayBuffer();
 }
 
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 
 const watch = async (page) => {
   const bad = [];
@@ -89,8 +74,7 @@ for (const addr of [base, base.replace(/\/$/, "")]) {
   if (/test only|private test|test page/i.test(info.text)) fail("the page calls itself a test page");
   for (const w of [/\bwe\b/i, /\bour\b/i]) if (w.test(info.text)) fail(`page copy has ${w}`);
   if (info.csp.length) fail(`content-security-policy reports: ${info.csp.join("; ")}`);
-  // about.txt, the data's credits: the panel's Data link must reach it from both addresses (through the <base> from the
-  // one without the slash)
+  // the Data link must reach about.txt from both addresses
   const about = await page.evaluate(async () => {
     const a = document.getElementById("credits");
     if (!a) return null;
@@ -116,7 +100,7 @@ for (const addr of [base, base.replace(/\/$/, "")]) {
   await page.close();
 }
 
-// the snow lab, the research page, at ?lab: its panel, and its Course link back to the course's address
+// the snow lab at ?lab, and its link back to the course
 {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   const bad = await watch(page);
@@ -131,7 +115,7 @@ for (const addr of [base, base.replace(/\/$/, "")]) {
   await page.close();
 }
 
-// a live run, with surface hoar placed by hand, from the address without the slash (the <base> again), and a load test on it
+// a live run with surface hoar placed by hand, then a load test, from the address without the slash
 {
   const liveMark = (await (await fetch(base + "data/live/edith.json")).json()).mark_step; // the live run starts on 1 October
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });

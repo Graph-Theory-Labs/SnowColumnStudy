@@ -1,10 +1,5 @@
-// Lesson 8, cracks that spread: a slab avalanche starts when a crack in the weak layer grows long enough to run on its
-// own, across the slope, up into slopes above, even from flat ground below. The block is lesson 4's the day after its
-// storms: facets under 50 cm of new snow. The learner says whether a person on flat ground below can set the slope off,
-// then runs the research page's two person tests: on the slope (the skis' load grows until the crack runs, and the slab
-// breaks away round the pit), and from flat ground 15 m below (the crack runs up into the slope). The words come from
-// the load test on the GPU: the load and the crack's length on the slope and on the flat, and the angle a broken slab
-// slides on. Every fact is on the claims sheet (course/claims.md).
+// Lesson 8: cracks that spread. The snow lab's two person tests on lesson 4's block the day after its storms: on the
+// slope, and from flat ground 15 m below.
 import type { Lesson, LessonCtx, LessonStep, Rated } from "./course";
 import { hoursOf } from "./lesson4";
 import { ask, cm, field, fmt, startNav } from "./ui";
@@ -12,12 +7,12 @@ import { lenM, distq, lineq } from "./units";
 
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
 const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away round the pit
-const BELOW_M = 15; // the research page's REMOTE_M
+const BELOW_M = 15; // REMOTE_M in main.ts
 
 interface Weak {
   name: string;
   top: number;
-  propLine: number; // on the slope: the load at which the crack runs (-1: not up to a jump)
+  propLine: number; // on the slope: the load at which the crack spreads (-1: not up to a jump)
   rc: number;
   propLineFlat: number; // on flat ground
   rcFlat: number;
@@ -27,7 +22,7 @@ interface Weak {
 let gen = 0;
 const done: Record<string, boolean> = {};
 
-/** A person's load in words (Gaume and Reuter's skier: 780 standing, 1,950 weighting the skis, 3,900 jumping). */
+/** A person's load in words (Gaume and Reuter: 780 standing, 1,950 weighting the skis, 3,900 jumping). */
 export function person(n: number): string {
   if (n < 700) return "less than a person standing";
   if (n < 860) return "about a person standing";
@@ -37,7 +32,7 @@ export function person(n: number): string {
   return "about a jump";
 }
 
-/** The layer a person's crack runs in first, on the slope, as the load test rates it. */
+/** The layer where a person's crack first spreads, on the slope. */
 async function weakAt(ctx: LessonCtx, h: number): Promise<Weak | null> {
   const L = ctx.engine.layers(h);
   const R: Rated[] = await ctx.engine.rate(h);

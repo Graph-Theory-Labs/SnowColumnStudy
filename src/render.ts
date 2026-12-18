@@ -1,10 +1,9 @@
-// The renderer of the realistic view (scene.wgsl, sky.wgsl, tone.wgsl). Each frame:
-// 1. the sky's table and the light (sky.wgsl), scaled to the record's sunshine;
-// 2. the sun's shadow map of the pit and the block;
-// 3. the far land and the sky, traced at a fraction of the screen's resolution;
-// 4. the scene in linear light with 4x multisampling: the far land laid in behind, the near ground, the pit, the block
-//    and what is put on it, the falling snow;
-// 5. the tone pass to the screen.
+// Renderer for the realistic view (scene.wgsl, sky.wgsl, tone.wgsl). Each frame:
+//   1. sky table and light, scaled to the record's sunshine
+//   2. sun shadow map of the pit and block
+//   3. far terrain and sky, traced at reduced resolution
+//   4. the scene in linear light with 4x multisampling
+//   5. tone mapping to the screen
 
 import sceneCode from "./scene.wgsl";
 import skyCode from "./sky.wgsl";
@@ -43,20 +42,20 @@ export interface FrameState {
   siteGround: number; // m above the sea
   snowVertical: number; // the snow over the ground at the site, vertical (m)
   pitHalf: number;
-  hour: number; // where in the layers buffer the block's layers are: a step, or the moment between two (Tester.between)
+  hour: number; // index in the layers buffer of the block to draw: a step, or the in-between slot (Tester.between)
   slabHour: number;
   recordHour: number; // hours into the record of the block's layers: their ages count up to it
   slabRecordHour: number; // and of the sliding slab's
-  resultsOffset: number; // layers drawn above the step's own top layer (snow coming in between two steps), which the load test didn't rate
+  resultsOffset: number; // layers drawn above the step's own top layer, which the load test hasn't rated
   view: number;
   time: number;
   height: number;
   slabHeight: number;
   failDepth: number;
-  crackReach: number; // m the crack along the plane that gave has run from its start (-1: the whole plane, as before)
+  crackReach: number; // m the crack has run along the failed plane (-1: all of it)
   crackOrigin: number; // m along the slope from the block's centre where it started (+ downhill)
   crackWalls: boolean; // it runs through the pit's walls too (it spread)
-  crownS: number; // m along the slope from the block's centre (- uphill) where the slab it releases breaks away; 0: none
+  crownS: number; // m along the slope from the block's centre to the released slab's crown (negative uphill; 0: none)
   crownHalf: number; // m: that slab's half-width across the slope
   surfaceCracks: boolean; // draw the cracks on the snow's surface
   slopeBoxes: boolean; // the released slab and the snow round its crown and flanks are drawn as boxes
@@ -86,11 +85,11 @@ export interface FrameState {
   sunUpRecord: boolean;
   facesDeg: number;
   highlight: [number, number] | null; // layers of the block to outline: their top and bottom (m below the surface)
-  glide: boolean; // the record is playing: the view and the light move on a little every frame
+  glide: boolean; // the record is playing, so the view and light change every frame
 }
 
 export interface Quality {
-  scale: number; // the far land's resolution against the screen's
+  scale: number; // the far terrain's resolution relative to the screen's
   steps: number;
   aoRays: number;
   farShadows: boolean;
@@ -153,11 +152,11 @@ export class Renderer {
   private readonly samples: number;
   // passes left out when nothing they draw has changed
   private farKey = "";
-  private boundMountain = false; // whether bind0 holds Mount Rainier and the land beyond, or their stand-ins
-  private mountainAt = -1; // when they came after the first view (ms), for their fade; -1 in it from the start
+  private boundMountain = false; // whether bind0 holds the far terrain or its stand-ins
+  private mountainAt = -1; // when the far terrain arrived after the first view (ms), for its fade; -1 if it was there from the start
   private farAt = 0;
   private treeKey = "";
-  // the view the far land was last traced from, and frames it has been held while the record plays (draw)
+  // the view the far terrain was last traced from, and how many frames it has been reused
   private farVp: Float32Array | null = null;
   private farHeld = 0;
   private treesHeld = 0;
@@ -366,7 +365,7 @@ export class Renderer {
   }
 
   /** The run's layers and the load test's results, which the snow is drawn from. */
-  /** A program compiled off the page's thread, side by side with the others (and with the downloads). */
+  /** Compile a pipeline asynchronously, alongside the others and the downloads. */
   private pipe(desc: GPURenderPipelineDescriptor, set: (p: GPURenderPipeline) => void) {
     this.compiling.push(this.device.createRenderPipelineAsync(desc).then(set));
   }
@@ -407,8 +406,7 @@ export class Renderer {
     this.bind0 = null;
   }
 
-  /** How much of Mount Rainier and the land beyond shows, 0 to 1: they fade in over a second when they come after the
-   * first view, and are simply there when they came before it. */
+  /** Opacity of the far terrain, 0 to 1. It fades in over a second if it arrives after the first view. */
   mountainShown(): number {
     if (!this.terrain.mountain) return 0;
     if (this.mountainAt < 0) return 1;
@@ -429,7 +427,7 @@ export class Renderer {
   private bindings() {
     const t = this.terrain;
     if (this.bind0 && this.boundMountain !== t.mountain) {
-      // the mountain has come: bind it in place of the stand-ins, and fade it in if a view was already up
+      // the mountain has loaded: replace the stand-ins, and fade it in if a view was already up
       this.bind0 = null;
       this.mountainAt = performance.now();
     }
@@ -497,7 +495,7 @@ export class Renderer {
     const site = this.near.site;
     const info = this.terrain.info;
     const q = this.quality;
-    // the scene's (x, z) to the 10 m grid's (col, row): x across the slope and z the way it faces, east and north turned by the aspect
+    // scene (x, z) to 10 m grid (col, row): x across the slope, z the way it faces
     const A = f.facesDeg * (Math.PI / 180);
     const B = A - Math.PI / 2;
     // e = x sinB + z sinA; n = x cosB + z cosA; col = site_col + e / dx; row = site_row - n / dx
@@ -546,7 +544,7 @@ export class Renderer {
     sk.set([f.sun[0], f.sun[1], f.sun[2], f.siteGround + f.eye[1]], 0);
     sk.set([f.beam, f.shortwave, f.cloud, f.cosIncidence], 4);
     sk.set([f.skySeen, f.sunUpRecord ? 1 : 0, 0.012, 0.7], 8);
-    // the falling snow or rain (none when dry) and the depth it falls through under the cloud, for the sun's beam
+    // extinction by falling snow or rain (none when dry) and the depth it falls through, for the sun's beam
     sk.set([f.fog, f.cloudBase, 0, 0], 12);
     this.device.queue.writeBuffer(this.skyBuf, 0, sk);
     // the snow boxes (finely divided) first, then the rest
@@ -592,7 +590,7 @@ export class Renderer {
       }
       s.end();
     }
-    // (to about a twentieth of a degree of sun and 2 cm of snow; while the record plays, at most every other frame)
+    // (to about 0.05 degrees of sun and 2 cm of snow; at most every other frame while playing)
     const treeKey = `${this.treesFor}|${f.sun.map((x) => x.toFixed(3)).join(",")}|${Math.round(f.snowVertical / 0.02)}|${f.pitHalf}|${f.rampLen}`;
     const holdTrees = treeKey !== this.treeKey && f.glide && this.treesHeld < 1;
     if (holdTrees) this.treesHeld++;
@@ -613,9 +611,7 @@ export class Renderer {
       s.end();
     } else this.skippedTrees++;
     const farKey = [...f.viewProj, ...f.sun, f.cloud, f.fog, f.cloudBase, f.snowline, f.snowVertical, f.beam, f.shortwave, f.treeSnow, shown].map((x) => x.toFixed(5)).join(",");
-    // while the record plays, the view glides and the light changes a little every frame: the far land is then traced
-    // again at most every other frame (a frame's lag out there is a pixel or two at most), but at once when the view
-    // turns further (a drag)
+    // while playing, retrace the far terrain at most every other frame, unless the view turns quickly
     const due = farKey !== this.farKey || f.time - this.farAt > 0.5;
     let turned = Infinity;
     if (this.farVp) {

@@ -1,9 +1,5 @@
-// Lesson 9, the wind moves the snow: wind lifts snow off slopes facing it and drops it on slopes facing away (their
-// lee) and into gullies across it, building wind slabs. The blocks are three made-up winters (live/bake_made.py,
-// "wind-lee", "wind-across", "wind-into"): the same six storms on west winds, on this slope turned to face east, north
-// and west, with the teaching wind rule moving the snow. The learner says which slope ends with the most snow, runs the
-// three, and compares their depth, the snow the wind packed, and how close each came to breaking under its own weight.
-// Every number in the words is read from the block; every fact is on the claims sheet (course/claims.md).
+// Lesson 9: the wind moves the snow. The same six west-wind storms on slopes facing east, north and west ("wind-lee",
+// "wind-across", "wind-into"), using the teaching wind rule.
 import type { Lesson, LessonCtx } from "./course";
 import { ask, field, fmt, idx, remember, startNav, type WinterCard, winterCards } from "./ui";
 import { cmq } from "./units";
@@ -43,7 +39,7 @@ function span(ctx: LessonCtx): [number, number] {
 function measure(ctx: LessonCtx, k: WinterCard): string {
   const [a, b] = span(ctx);
   const L = ctx.engine.layers(b);
-  // packed by the wind: snow it laid there (the block's "wind slab") and snow it packed where it fell ("wind-packed snow")
+  // wind-packed snow: laid by the wind ("wind slab") or packed where it fell ("wind-packed snow")
   const wind = L.filter((l) => l.kind === 2).reduce((s, l) => s + (l.bottom - l.top), 0) * 100;
   let closest = Infinity;
   for (let h = a; h <= b; h += 24) {

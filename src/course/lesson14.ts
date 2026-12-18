@@ -1,6 +1,4 @@
-// Lesson 14, before you go: four habits to take onto the snow, and where to go next. No experiment: the block stays as
-// lesson 1 showed it. The links go to the avalanche centres' sites and to the American Avalanche Association's course
-// page; the snow block's own research page is the snow lab. Every fact is on the claims sheet (course/claims.md).
+// Lesson 14: before you go. Four habits, and links to avalanche centres and courses. No experiment.
 import type { Lesson } from "./course";
 import { finishNav } from "./finish";
 

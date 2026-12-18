@@ -1,12 +1,10 @@
-// The realistic view: the column of snow, cut with plumb sides as a real one is, standing in a pit dug into the slope's
-// snowpack; the snow round the pit and the ground out to NEAR_R as a mesh; and everything beyond, Mount Rainier and
-// the land round it, traced pixel by pixel through the terrain's surfaces (10 m round the site, 20 m over the
-// mountain, 180 m beyond), at a lower resolution into its own target. Lit by the sun and the sky of sky.wgsl,
-// in linear light, tone-mapped at the end (fsTone).
+// The realistic view. The block stands in a pit dug into the slope. The near ground (out to NEAR_R) is a mesh; the
+// terrain beyond, including Mount Rainier, is ray-traced from height textures (10 m, 20 m and 180 m grids) into a
+// lower-resolution target. Light comes from sky.wgsl, and the result is tone-mapped at the end (fsTone).
 //
-// Scene axes: x across the slope, y up, z the way the slope faces (horizontal), in metres from the ground under the
-// column's centre. The slope's own frame: u = x, s = z, and w the height normal to the slope; the layers lie along
-// w, and depth below the snow's surface is H - w, H the block's height. A point (u, s, w) is (u, (w - s sin) / cos, s).
+// Axes: x across the slope, y up, z the way the slope faces (horizontal), in metres from the ground under the column.
+// In the slope's frame u = x, s = z and w is the height normal to the slope, so (u, s, w) is at (u, (w - s sin) /
+// cos, s). Layers lie along w; depth below the surface is H - w, where H is the block's height.
 
 struct Frame {
   viewProj: mat4x4f,
@@ -15,39 +13,38 @@ struct Frame {
   eye: vec4f,      // xyz; w: tan of half the vertical field of view
   sun: vec4f,      // xyz: towards the sun; w: the pit's ramp, its length down the slope (m)
   nvec: vec4f,     // xyz: out of the slope; w: sin of the slope
-  site: vec4f,     // x: the ground under the column (m above the sea); y: the snow over it, vertical (m); z: the pit's half-width (m); w: cos of the slope
+  site: vec4f,     // x: ground under the column (m above sea level); y: snow depth, vertical (m); z: pit half-width (m); w: cos of the slope
   a: vec4f,        // x: hour; y: the sliding slab's hour; z: view (0 snow, 1 kinds, 2 strength margin); w: seconds
-  b: vec4f,        // x: block height; y: the sliding slab's block height; z: depth of the plane that gave (-1 none); w: layers_max
-  c: vec4f,        // x: layers now; y: layers in the slab's hour; z: snowfall (kg/m2 an hour); w: rain
+  b: vec4f,        // x: block height; y: the sliding slab's block height; z: depth of the failed plane (-1: none); w: layers_max
+  c: vec4f,        // x: layer count now; y: layer count in the slab's hour; z: snowfall (kg/m2/h); w: rain
   wind: vec4f,     // xyz: the wind (m/s); w: 1 to colour the margin by the skier index
   camR: vec4f,     // w: how far the pit's uphill wall stands behind the block's centre (m)
   camU: vec4f,     // w: how far downhill the pit's floor runs before its ramp (m)
-  weather: vec4f,  // x: cloud cover; y: the snowfall's or rain's fog (1/m); z: cloud base, w: cloud top (m above the column's ground)
-  look: vec4f,     // x: snowline (m above the sea); y: the surface layer's kind (-1 no snow); z: base (0 ground, 1 old firn); w: snow on the trees 0..1
-  g0: vec4f,       // the 10 m grid's column at a scene point: g0.x + g0.y x + g0.z z
+  weather: vec4f,  // x: cloud cover; y: extinction by falling snow or rain (1/m); z: cloud base, w: cloud top (m above the column's ground)
+  look: vec4f,     // x: snow line (m above sea level); y: the surface layer's kind (-1: no snow); z: base (0 ground, 1 old firn); w: snow on the trees, 0 to 1
+  g0: vec4f,       // 10 m grid column at a scene point: g0.x + g0.y x + g0.z z
   g1: vec4f,       // its row: g1.x + g1.y x + g1.z z
-  near: vec4f,     // the near square's first column and row on the 10 m grid, its cells across; w: the base layer's height (m): the pit's floor
-  far: vec4f,      // the far grid's west and north edges (m from the 10 m grid's corner), its cell (m), cells across
-  q: vec4f,        // x: steps for the far trace; y: rays for the sky seen from the pit; z: 1 for the sun's shadows on far land; w: radians a pixel
+  near: vec4f,     // the near square's first column and row on the 10 m grid, and its width in cells; w: base layer height, the pit floor (m)
+  far: vec4f,      // the far grid's west and north edges (m from the 10 m grid's corner), cell size (m), cells across
+  q: vec4f,        // x: far trace steps; y: sky rays from the pit; z: 1 for sun shadows on far terrain; w: radians per pixel
   treeViewProj: mat4x4f, // the sun's view of the trees round the site, for their shadows
-  hl: vec4f,       // x, y: the top and bottom (m below the surface) of the layers outlined, the pointer's; z: 1 to outline them
-  ext: vec4f,      // x: how much of Mount Rainier and the land beyond shows, 0 (not come yet: stand-ins) to 1;
-                   // y: how far the crack along the plane that gave has run from its start (m; -1: the whole plane);
-                   // z: where along the slope it started (m from the block's centre, + downhill); w: 1 when it runs through the pit's walls
-  crk: vec4f,      // the slab a spreading crack releases round the pit: x its crown along the slope (m from the block's centre,
-                   // - uphill; 0: none); y its half-width across the slope (m); z 1 to draw the cracks on the snow's surface;
-                   // w 1 while the slab and the snow round its crown and flanks are drawn as boxes (the surface gives way to them)
-  rec: vec4f,      // x: hours into the record of the layers drawn (a layer's age counts up to it, so this less its age is
-                   // when it was laid); y: the same for the sliding slab's layers; z: how many layers are drawn above the
-                   // step's own top layer (snow coming in as the record plays from one step to the next), which the load
-                   // test didn't rate: its results are the step's own layers'
+  hl: vec4f,       // x, y: top and bottom of the outlined layers (m below the surface); z: 1 to outline them
+  ext: vec4f,      // x: opacity of Mount Rainier and the far terrain, 0 (not loaded) to 1;
+                   // y: how far the crack has run along the failed plane (m; -1: all of it);
+                   // z: where it started (m downhill of the block's centre); w: 1 if it runs through the pit's walls
+  crk: vec4f,      // the released slab. x: its crown (m along the slope from the block's centre,
+                   // negative uphill; 0: none); y: its half-width (m); z: 1 to draw the surface cracks;
+                   // w: 1 while the slab and the snow round it are drawn as boxes
+  rec: vec4f,      // x: record hour of the layers drawn (less a layer's age, this is
+                   // when it was laid); y: the same for the sliding slab; z: layers drawn above the step's own top
+                   // layer, which the load test hasn't rated
 };
 
 struct Light {
-  sun: vec4f,       // the sun's light on a surface facing it, after the cloud; w: the share that gets through
+  sun: vec4f,       // sunlight on a surface facing the sun, after cloud; w: the fraction that gets through
   sky: vec4f,       // the sky's light on a surface facing up; w: the exposure
   clearSun: vec4f,  // the sun's light in clear air; w: the sky's brightness against a clear sky's
-  fog: vec4f,       // the light of the overcast and the fog (radiance); w: 0 by day to 1 by night
+  fog: vec4f,       // light of the overcast and fog (radiance); w: 0 by day to 1 by night
   wb: vec4f,        // the white balance the tone pass applies
 };
 
@@ -132,8 +129,8 @@ fn noised(p: vec2f) -> vec3f {
   return vec3f(v, d);
 }
 
-// relief of wavelength `base` (m) and height `amp` (m) with finer octaves, as (height, gradient); octaves smaller than
-// a few pixels (`px` m) are left out so the surface doesn't shimmer
+// noise of wavelength `base` (m) and height `amp` (m) as (height, gradient); octaves finer than a few pixels (`px` m)
+// are skipped to avoid shimmer
 fn relief(p: vec2f, px: f32, base: f32, amp: f32, octaves: i32) -> vec3f {
   var g = vec2f(0.0);
   var v = 0.0;
@@ -187,16 +184,16 @@ fn lutUV(d: vec3f) -> vec2f {
   return vec2f(u, v);
 }
 
-// the clear sky's light from a direction, as the table has it, scaled as the record's sky is
+// clear-sky light from a direction, from the table, scaled to the record
 fn skyClear(d: vec3f) -> vec3f {
   return textureSampleLevel(skyLut, linSamp, lutUV(vec3f(d.x, max(d.y, 0.0), d.z)), 0.0).rgb * LT.clearSun.w;
 }
 
-// the sky's light from a direction, for lighting: the clear sky turning into an even grey overcast under cloud
+// sky light for shading: clear sky fading to an even grey overcast
 fn skyLight(d: vec3f) -> vec3f {
   let night = LT.fog.rgb * (0.7 + 0.6 * max(d.y, 0.0));
   var clear = skyClear(d);
-  // in twilight, light scattered more than once (which the table leaves out) evens the glow out and blues it
+  // twilight: multiple scattering, which the table leaves out, evens out the glow and makes it bluer
   clear = mix(clear, vec3f(lum(clear)) * vec3f(0.82, 0.92, 1.12), clamp(LT.fog.w * 0.8, 0.0, 0.8));
   return mix(clear + night * LT.fog.w, LT.fog.rgb * (0.75 + 0.5 * max(d.y, 0.0)), F.weather.x);
 }
@@ -209,7 +206,7 @@ fn opticalDepth(h1: f32, h2: f32, dist: f32, H: f32) -> f32 {
   return dist * H * (a - b) / dh;
 }
 
-// the air between the eye and a point `t` m away in direction `d`: what gets through, and the light scattered in
+// air between the eye and a point `t` m away in direction `d`: transmittance and in-scattered light
 fn aerial(col: vec3f, d: vec3f, t: f32) -> vec3f {
   let e = F.eye.y + F.site.x;
   let p = e + d.y * t;
@@ -224,7 +221,7 @@ fn aerial(col: vec3f, d: vec3f, t: f32) -> vec3f {
   return c;
 }
 
-// the cloud's cover at a point of the cloud layer (0 to 1): broken cloud drifts with the wind, overcast is even
+// cloud cover at a point of the cloud layer (0 to 1): broken cloud drifts with the wind, overcast is even
 fn cloudAt(xz: vec2f) -> f32 {
   let c = F.weather.x;
   if (c <= 0.01) { return 0.0; }
@@ -233,7 +230,7 @@ fn cloudAt(xz: vec2f) -> f32 {
   return smoothstep(1.0 - c - 0.12, 1.0 - c + 0.22, n + 0.12 * c);
 }
 
-// the cloud layer seen along a ray from the eye out to `tMax`: what gets through, and the cloud's own light
+// the cloud layer along a ray out to `tMax`: transmittance and the cloud's own light
 fn cloudThrough(d: vec3f, tMax: f32) -> vec4f {
   let base = F.weather.z;
   let top = F.weather.w;
@@ -264,7 +261,7 @@ fn cloudThrough(d: vec3f, tMax: f32) -> vec4f {
     let thick = (top - base) * (0.35 + 0.65 * cov);
     let h = (p.y - base) / max(top - base, 1.0);
     let dens = cov * smoothstep(0.0, 0.08, h) * (1.0 - smoothstep(0.35 + 0.65 * cov, 1.0, h)) * 0.012;
-    // how much of the sun reaches this point through the cloud above it towards the sun
+    // fraction of sunlight that reaches this point through the cloud above it
     let toSun = max(top - p.y, 0.0) / sunUp;
     let covS = cloudAt(p.xz + F.sun.xz / sunUp * max(top - p.y, 0.0) * 0.5);
     let sunT = exp(-covS * 0.012 * toSun * 0.6);
@@ -274,7 +271,7 @@ fn cloudThrough(d: vec3f, tMax: f32) -> vec4f {
     _ = thick;
   }
   let T = exp(-tau);
-  // the cloud's light: the overcast's grey, brighter where the sun reaches into it; silver towards the sun
+  // cloud light: grey, brighter where the sun reaches in, silver towards the sun
   let mu = dot(d, F.sun.xyz);
   let forward = 1.0 + 2.5 * pow(max(mu, 0.0), 8.0);
   let col = LT.fog.rgb * 1.1 * lit + LT.sun.rgb / PI * 0.22 * lit * forward * (1.0 - F.weather.x * 0.6);
@@ -302,7 +299,7 @@ fn gridOf(xz: vec2f) -> vec2f {
   return vec2f(F.g0.x + F.g0.y * xz.x + F.g0.z * xz.y, F.g1.x + F.g1.y * xz.x + F.g1.z * xz.y);
 }
 
-// a bilinear lookup in an unfilterable texture of heights; q in texel units (texel i at q = i)
+// bilinear lookup in an unfilterable height texture; q in texels (texel i at q = i)
 fn bilin(t: texture_2d<f32>, q: vec2f) -> f32 {
   let dim = vec2i(textureDimensions(t)) - 1;
   let fl = floor(q);
@@ -325,7 +322,7 @@ fn inside(q: vec2f, dim: vec2f) -> f32 {
   return min(min(q.x, q.y), min(dim.x - 1.0 - q.x, dim.y - 1.0 - q.y));
 }
 
-// the ground alone (no trees), m above the sea, from the finest surface that holds the point
+// ground height without trees (m above sea level), from the finest grid that covers the point
 fn groundAt(g: vec2f) -> f32 {
   let qn = qNear(g);
   let inN = inside(qn, vec2f(F.near.z));
@@ -349,9 +346,7 @@ fn planeY(xz: vec2f) -> f32 {
   return -xz.y * F.nvec.w / F.site.w;
 }
 
-// the snow's or the ground's surface the near mesh is drawn on (m above the column's ground): the slope's own plane at
-// the site, blending into the 10 m surface, with the site's snow on it
-// the snow dug out of the pit, heaped beside it on the downhill side: lumpy, about as high as the pit is deep, to 1 m
+// snow dug out of the pit, heaped on the downhill side: lumpy, about as high as the pit is deep, up to 1 m
 fn spoil(xz: vec2f) -> f32 {
   let H = F.site.y;
   if (H < 0.05) { return 0.0; }
@@ -374,16 +369,15 @@ fn nearSurface(xz: vec2f) -> f32 {
 
 // ---------------------------------------------------------------- the far trace
 
-// The first place a ray meets a surface held as a texture `hT` of heights, with `mT` the maxima over its cells (cell
-// i between texels i and i + 1) and their pyramid, between tA and tB. The ray, in the texture's texel units: q0 + dq t
-// across, y0 + dy t up (m above the sea, less the drop of the Earth's curve already allowed for in y0, dy).
-// Returns the distance, or -1 for no meeting.
+// First hit of a ray with the height texture `hT` between tA and tB, or -1. `mT` holds the maxima over its cells
+// (between texels i and i + 1) and their pyramid. The ray is in texels: q0 + dq t across, y0 + dy t up (m above sea
+// level, with the Earth's curvature already taken off y0 and dy).
 fn trace(hT: texture_2d<f32>, mT: texture_2d<f32>, q0: vec2f, dq: vec2f, y0: f32, dy: f32, curv: f32, tA: f32, tB: f32, extra: f32, maxIt: i32) -> f32 {
   let levels = i32(textureNumLevels(mT));
   var t = tA;
   var L = min(levels - 1, 5);
   let ql = length(dq);
-  // the ray's height at t, counting the Earth's curve (the land falls away as r^2 / 2R): convex in t, lowest at tv
+  // ray height at t including the Earth's curvature (r^2 / 2R): convex in t, lowest at tv
   let tv = select(1e30, -dy / (2.0 * curv), curv > 0.0);
   for (var it = 0; it < maxIt; it++) {
     if (t >= tB) { return -1.0; }
@@ -409,7 +403,7 @@ fn trace(hT: texture_2d<f32>, mT: texture_2d<f32>, q0: vec2f, dq: vec2f, y0: f32
       t = tOut + nudge;
       L = min(L + 1, levels - 1);
     } else if (L == 0) {
-      // the cell's own surface, bilinear: look for the ray going under it between t and tOut
+      // inside the cell: find where the ray goes under the bilinear surface between t and tOut
       var ta = t;
       var fa = yA - (bilin(hT, q0 + dq * ta) + extra);
       if (fa <= 0.0) { return ta; }
@@ -439,7 +433,7 @@ fn trace(hT: texture_2d<f32>, mT: texture_2d<f32>, q0: vec2f, dq: vec2f, y0: f32
   return -2.0;
 }
 
-// where a ray's segment [tA, tB] lies within a grid's box of texels (q from 0 to dim - 1)
+// the part of the segment [tA, tB] inside a grid (q from 0 to dim - 1)
 fn clipBox(q0: vec2f, dq: vec2f, dim: vec2f, tA: f32, tB: f32) -> vec2f {
   var a = tA;
   var b = tB;
@@ -462,7 +456,7 @@ fn clipBox(q0: vec2f, dq: vec2f, dim: vec2f, tA: f32, tB: f32) -> vec2f {
 
 struct FarHit { t: f32, grid: i32 };
 
-// the far land along a ray from the eye: the near square of 10 m, then the mountain's 20 m, then the 180 m beyond
+// trace the far terrain: the 10 m near square, then the 20 m mountain, then the 180 m grid
 fn farTrace(d: vec3f, tStart: f32, tEnd: f32, extraNear: f32, maxIt: i32) -> FarHit {
   var out: FarHit;
   out.t = -1.0;
@@ -470,7 +464,7 @@ fn farTrace(d: vec3f, tStart: f32, tEnd: f32, extraNear: f32, maxIt: i32) -> Far
   let e = F.eye.xyz;
   let g0 = gridOf(e.xz);
   let gd = vec2f(F.g0.y * d.x + F.g0.z * d.z, F.g1.y * d.x + F.g1.z * d.z);
-  // the Earth's curve: the land falls away as r^2 / 2R with r the distance across the ground
+  // Earth's curvature: the ground drops r^2 / 2R at distance r
   let y0 = e.y + F.site.x;
   let hl = length(d.xz);
   let curv = hl * hl / (2.0 * RE);
@@ -486,7 +480,7 @@ fn farTrace(d: vec3f, tStart: f32, tEnd: f32, extraNear: f32, maxIt: i32) -> Far
       if (t < -1.5) { out.t = -2.0; return out; }
     }
   }
-  // until Mount Rainier and the land beyond have come, the trace stops at the near square
+  // stop at the near square until the far terrain has loaded
   if (F.ext.x <= 0.0) { return out; }
   // 2. the mountain (20 m), beyond the near square
   {
@@ -519,7 +513,7 @@ fn farTrace(d: vec3f, tStart: f32, tEnd: f32, extraNear: f32, maxIt: i32) -> Far
   return out;
 }
 
-// the far land's height (m above the sea, with crowns) and its normal at a scene point, from the surface the ray met
+// terrain height (m above sea level, with tree crowns) and normal at a scene point, from the grid the ray hit
 fn farSurface(xz: vec2f, grid: i32) -> vec4f {
   let g = gridOf(xz);
   var cell = 10.0;
@@ -558,7 +552,7 @@ fn farSurface(xz: vec2f, grid: i32) -> vec4f {
 
 // ---------------------------------------------------------------- the land's cover and light
 
-// snow, rock, forest and bare ground at a point of the land; returns the light leaving it
+// shade a terrain point as snow, rock, forest or bare ground; returns the outgoing light
 fn landColour(p: vec3f, nMacro: vec3f, hAbs: f32, px: f32, siteSnow: f32, shade: f32, near: bool) -> vec3f {
   let xz = p.xz;
   let g = gridOf(xz);
@@ -614,7 +608,7 @@ fn landColour(p: vec3f, nMacro: vec3f, hAbs: f32, px: f32, siteSnow: f32, shade:
   return c;
 }
 
-// the share of the clear sun on a point of land: cloud shadows (as the record has it at the site, the drifting layer's elsewhere)
+// share of clear sun on a terrain point: the record's cloud at the site, the drifting cloud layer's elsewhere
 fn cloudShade(p: vec3f) -> f32 {
   let up = max(F.sun.y, 0.03);
   let base = F.weather.z;
@@ -729,8 +723,7 @@ fn fsBack(i: FullOut) -> @location(0) vec4f {
   } else {
     col = skyView(d);
   }
-  // until the mountain and the land beyond have come, the distance is haze below the horizon and sky above it; when
-  // they come they fade in through it
+  // until the far terrain loads, show haze below the horizon and sky above it, then fade the terrain in
   if (F.ext.x < 1.0 && hit.grid != 0) {
     let haze = mix(aerial(LT.sky.rgb * 0.05, d, 30000.0), skyView(d), smoothstep(-0.035, 0.015, d.y));
     col = mix(haze, col, F.ext.x);
@@ -759,7 +752,7 @@ fn vsNear(@builtin(vertex_index) vi: u32) -> NearOut {
   let k = vi % 6u;
   var st = array<vec2u, 6>(vec2u(0u, 0u), vec2u(1u, 0u), vec2u(0u, 1u), vec2u(0u, 1u), vec2u(1u, 0u), vec2u(1u, 1u));
   let ij = vec2u(quad % NG, quad / NG) + st[k];
-  // the outermost ring of vertices hangs down as a skirt, so no gap shows against the far land
+  // the outer ring of vertices hangs down as a skirt, to hide gaps against the far terrain
   let edge = ij.x == 0u || ij.y == 0u || ij.x == NG || ij.y == NG;
   let ijc = clamp(ij, vec2u(1u), vec2u(NG - 1u));
   let u = vec2f(ijc) / f32(NG) * 2.0 - 1.0;
@@ -787,9 +780,8 @@ struct At {
   dBot: f32,  // how far above its bottom
 };
 
-// a buried layer of surface hoar is drawn at least this thick, over its neighbours: buried layers of crystals a few
-// millimetres across are 8 to 20 mm thick where they are measured (Jamieson and Schweizer 2000), while the model's
-// density makes them a millimetre or two (web/snowblock/README.md, "Teaching rules")
+// Minimum drawn thickness of buried surface hoar. Measured layers are 8 to 20 mm thick (Jamieson and Schweizer 2000);
+// the model's are only 1 to 2 mm.
 const HOAR_DRAW: f32 = 0.008;
 
 fn layerAt(hour: u32, nl: u32, depth: f32) -> At {
@@ -835,9 +827,9 @@ struct Snow {
   glint: f32,   // how much its grains sparkle in the sun
   gloss: f32,   // a wet or icy sheen
   kind: u32,
-  tilt: f32,    // how far its glinting facets lean from the surface (rad): surface hoar's plates stand up and catch a low sun
-  facets: f32,  // the share of its grains with a facet that can catch the sun (surface hoar: nearly all, being plates)
-  flash: f32,   // how wide a facet's flash is (1: a grain's; surface hoar's larger plates show a little wider)
+  tilt: f32,    // how far its glinting facets tilt from the surface (rad); surface hoar's plates stand up and catch a low sun
+  facets: f32,  // share of grains with a facet that can catch the sun (nearly all for surface hoar)
+  flash: f32,   // width of a facet's flash (1: one grain; a little wider for surface hoar)
 };
 
 fn snowOf(hour: u32, li: u32) -> Snow {
@@ -862,8 +854,7 @@ fn snowOf(hour: u32, li: u32) -> Snow {
     case 3u: { s.alb = vec3f(0.84, 0.835, 0.83); s.hard = 0.12 + 0.25 * dens; s.grain = 0.0022; s.glint = 1.3; }
     case 4u: { s.alb = vec3f(0.78, 0.81, 0.85); s.hard = 0.35 + 0.45 * dens; s.grain = 0.0015; s.glint = 0.6; s.gloss = 0.3; }
     case 5u: { s.alb = vec3f(0.62, 0.70, 0.80); s.hard = 1.0; s.grain = 0.001; s.glint = 0.5; s.gloss = 0.8; }
-    // surface hoar: large, loose, striated plates (a few mm), the softest thing in the wall (the brush scoops it out),
-    // flashing where a plate meets the sun
+    // surface hoar: large, loose, striated plates (a few mm), the softest layer in the wall
     case 7u: { s.alb = vec3f(0.95, 0.96, 0.98); s.hard = 0.02 + 0.08 * dens; s.grain = 0.004; s.glint = 2.2; s.tilt = 1.1; s.facets = 0.9; s.flash = 3.0; }
     default: {
       if (F.look.z > 0.5) {
@@ -919,7 +910,7 @@ fn marginColour(v: f32) -> vec3f {
 // the slope's frame of a scene point
 fn wOf(p: vec3f) -> f32 { return dot(p, F.nvec.xyz); }
 
-// the sun's share at a point of the pit and the block, from their own shadow map (sixteen taps a texel apart)
+// sunlight on the pit and block, from their shadow map (16 taps)
 fn localShadow(p: vec3f, n: vec3f) -> f32 {
   let q = F.sunViewProj * vec4f(p + n * 0.004, 1.0);
   let uv = q.xy * vec2f(0.5, -0.5) + vec2f(0.5);
@@ -933,7 +924,7 @@ fn localShadow(p: vec3f, n: vec3f) -> f32 {
   return s / 4.0;
 }
 
-// the trees' shadow at a point near the site (nine taps a texel apart); 1 beyond the map
+// tree shadows near the site (9 taps); 1 outside the map
 fn treeShadow(p: vec3f) -> f32 {
   let q = F.treeViewProj * vec4f(p, 1.0);
   let uv = q.xy * vec2f(0.5, -0.5) + vec2f(0.5);
@@ -947,10 +938,9 @@ fn treeShadow(p: vec3f) -> f32 {
   return s / 4.0;
 }
 
-// A ray from a point in the pit: how much of it leaves through the pit's mouth (and so sees the sky)? Each ray stands for
-// a cone `cone` radians wide, so its sight of the mouth's edge and of the block fades in smoothly, without bands. The pit:
-// plumb walls across at x = +-pitSide and uphill at z = -pitBack, open downhill over the ramp; the mouth at w = H; the
-// block: |x|, |z| < 0.5, w to Hb.
+// How much of a ray from inside the pit escapes through its mouth to the sky. Each ray stands for a cone `cone`
+// radians wide, which softens the edges and avoids banding. The pit has vertical walls at x = +-pitSide and z =
+// -pitBack and is open downhill over the ramp; its mouth is at w = H. The block is |x|, |z| < 0.5, up to w = Hb.
 fn escapes(p: vec3f, d: vec3f, H: f32, Hb: f32, cone: f32) -> f32 {
   let N = F.nvec.xyz;
   let wp = dot(p, N);
@@ -958,7 +948,7 @@ fn escapes(p: vec3f, d: vec3f, H: f32, Hb: f32, cone: f32) -> f32 {
   if (dw <= 1e-4) { return 0.0; }
   let tMouth = max((H - wp) / dw, 0.0);
   let m = p + d * tMouth;
-  // how far inside the mouth the ray comes out, as an angle seen from the point
+  // angle by which the ray clears the mouth's edge
   let inside = min(min(pitSide() - abs(m.x), m.z + pitBack()), pitEnd() - m.z);
   let vis = smoothstep(-cone, cone, inside / max(tMouth, 0.05));
   if (vis <= 0.0) { return 0.0; }
@@ -994,13 +984,12 @@ fn escapes(p: vec3f, d: vec3f, H: f32, Hb: f32, cone: f32) -> f32 {
   return vis * (1.0 - blocked);
 }
 
-// the sky's and the pit's light reaching a point of the pit or the block with normal n: rays over the half of the sky
-// it faces, each seeing the sky through the pit's mouth or the snow of the walls (lit by what comes in, and bluer)
+// sky and pit light on a point with normal n: rays over its hemisphere, each reaching the sky or the snow walls
 fn pitLight(p: vec3f, n: vec3f, H: f32, Hb: f32) -> vec3f {
   let nr = i32(F.q.y);
   let t1 = normalize(select(cross(n, vec3f(0.0, 1.0, 0.0)), cross(n, vec3f(1.0, 0.0, 0.0)), abs(n.y) > 0.9));
   let t2 = cross(n, t1);
-  // the light the pit's snow gives back: the sky's and the sun's light coming in, turned blue by the snow it passed
+  // light reflected by the pit's snow: incoming sky and sun light, tinted blue by the snow it passed through
   let inPit = LT.sky.rgb * 0.42 + LT.sun.rgb * max(F.sun.y, 0.0) * 0.22;
   let wallLight = inPit * 0.9 / PI * vec3f(0.95, 0.975, 1.0);
   var e = vec3f(0.0);
@@ -1017,7 +1006,7 @@ fn pitLight(p: vec3f, n: vec3f, H: f32, Hb: f32) -> vec3f {
   return e * (PI / f32(nr));
 }
 
-// grains glinting in the sun: a grid of grains on the surface, each with a facet tilted at random; a few catch the sun
+// glints: a grid of grains, each with a randomly tilted facet; a few catch the sun
 fn glints(sp: vec2f, n: vec3f, t1: vec3f, t2: vec3f, V: vec3f, L: vec3f, grain: f32, px: f32, tiltMax: f32, facets: f32, flash: f32) -> f32 {
   let g = max(grain, 1e-4);
   if (g < px * 0.35) { return 0.0; }
@@ -1061,8 +1050,8 @@ struct BoxIn {
 
 const NB: u32 = 20u; // each face of a snow box is NB x NB squares
 
-// how a snow box's surface departs from a flat cut at (u, s, w): small unevenness on its faces, and edges and corners
-// crumbled in. A field over the box's own coordinates, so a vertex shared by two faces moves the same either way.
+// Offset of a snow box's surface from a flat cut at (u, s, w): slight unevenness, and crumbled edges and corners. It
+// depends only on position, so faces that share a vertex still meet.
 fn boxShift(q: vec3f, lo: vec3f, hi: vec3f, mat: u32) -> vec3f {
   let dLo = q - lo;
   let dHi = hi - q;
@@ -1073,7 +1062,7 @@ fn boxShift(q: vec3f, lo: vec3f, hi: vec3f, mat: u32) -> vec3f {
   // the snow's unevenness: a few millimetres (more on the soft new snow of a load)
   let amp = select(0.0018, 0.005, mat == 3u);
   let nz = (vnoise3(q * 14.0) - 0.5) * 2.0 * amp + (vnoise3(q * 41.0 + 3.0) - 0.5) * amp * 0.6;
-  // edges: where two faces are near, the snow has crumbled in by up to 1.5 cm
+  // edges: crumbled in by up to 1.5 cm where two faces are close
   let near2 = wLo + wHi;
   let e = clamp((near2.x + near2.y + near2.z) - 1.0, 0.0, 1.5);
   let crumble = e * (0.004 + 0.012 * vnoise3(q * 33.0 + 11.0));
@@ -1154,8 +1143,8 @@ fn vsBoxFineShadow(@builtin(vertex_index) vi: u32, b: BoxIn) -> @builtin(positio
   return F.sunViewProj * vec4f(o.world, 1.0);
 }
 
-// the pit, as one is dug on a slope: a floor on the ground (the top of the base layer), walls uphill and to either side,
-// and open downhill, where a ramp climbs back to the snow's surface. Faces point into the pit.
+// pit geometry: a floor at the top of the base layer, walls uphill and on both sides, and a ramp back to the surface
+// downhill. Faces point into the pit.
 fn rampFloor(s: f32) -> f32 {
   let b = F.near.w;
   return b + (F.b.x - b) * clamp((s - pitFront()) / max(F.sun.w, 0.1), 0.0, 1.0);
@@ -1234,8 +1223,8 @@ fn vsPitShadow(@builtin(vertex_index) vi: u32) -> @builtin(position) vec4f {
   return F.sunViewProj * vec4f(o.world, 1.0);
 }
 
-// boot prints from digging the pit: trails of left and right prints along paths round its rim, softened by fresh snow.
-// `along` and `off`: where a point is along a path (m) and how far to its side; returns (depth, d/d along, d/d off).
+// Boot prints round the pit, softened by fresh snow. `along` is the distance along the path and `off` the distance to
+// its side (m). Returns (depth, d/d along, d/d off).
 fn trail(along: f32, off: f32, seed: f32) -> vec3f {
   let stride = 0.36;
   let i0 = floor(along / stride);
@@ -1301,7 +1290,7 @@ fn prints(p: vec2f) -> vec3f {
   return vec3f(h, g);
 }
 
-// the snow's surface, on the block's top and the slope round the pit: its look from the layer at the surface
+// snow surface on the block and the slope, shaded from the surface layer
 fn surfaceSnow(kind: f32) -> Snow {
   var s: Snow;
   s.kind = u32(max(kind, 0.0));
@@ -1317,19 +1306,18 @@ fn surfaceSnow(kind: f32) -> Snow {
     case 3u: { s.alb = vec3f(0.93, 0.94, 0.955); s.grain = 0.0018; s.glint = 1.6; }
     case 4u: { s.alb = vec3f(0.80, 0.84, 0.88); s.grain = 0.0015; s.glint = 0.5; s.gloss = 0.5; }
     case 5u: { s.alb = vec3f(0.86, 0.90, 0.94); s.grain = 0.001; s.glint = 0.8; s.gloss = 0.7; }
-    // surface hoar on the surface: feathery plates up to several mm standing on the snow, glittering in a low morning sun
+    // surface hoar: feathery plates up to several mm that glitter in low sun
     case 7u: { s.alb = vec3f(0.975, 0.98, 0.99); s.grain = 0.005; s.glint = 3.2; s.tilt = 1.3; s.facets = 0.95; s.flash = 4.0; }
     default: { s.alb = vec3f(0.94, 0.95, 0.97); s.grain = 0.0006; s.glint = 0.5; }
   }
   return s;
 }
 
-// light leaving a snow surface: the sun (with its shadow), the sky (`sky`, already worked out for the point), the
-// glints of its grains and a sheen
+// light leaving a snow surface: shadowed sun, sky (`sky`, already computed for the point), glints and sheen
 fn shadeSnow(s: Snow, p: vec3f, n: vec3f, sky: vec3f, sh: f32, sp: vec2f, t1: vec3f, t2: vec3f, px: f32) -> vec3f {
   let L = F.sun.xyz;
   let V = normalize(F.eye.xyz - p);
-  // snow's light goes into it and out again round about: a soft wrap round the edge of the lit side
+  // wrap lighting, because snow scatters light through itself
   let wrap = 0.18;
   let ndl = clamp((dot(n, L) + wrap) / (1.0 + wrap), 0.0, 1.0);
   var c = s.alb / PI * (LT.sun.rgb * ndl * sh + sky);
@@ -1358,9 +1346,8 @@ fn crackHash(x: f32) -> f32 {
   return fract(sin(x * 127.1) * 43758.5453);
 }
 
-// cracks across the snow's surface from a load test's spreading crack: shooting cracks out from where it started (a
-// person's weight, or a collapse), and the crown and flanks of the slab it releases, drawn as far as the crack has run
-// (F.ext.y; -1: all of them), as dark hairlines. A multiplier on the surface's colour.
+// Cracks on the snow surface: lines running out from where the crack started, and the outline of the released slab,
+// drawn as far as the crack has run (F.ext.y; -1: all). Returns a multiplier on the surface colour.
 fn crackMark(p: vec3f, px: f32) -> f32 {
   if (F.crk.z < 0.5) {
     return 1.0;
@@ -1385,7 +1372,7 @@ fn crackMark(p: vec3f, px: f32) -> f32 {
     let wob = 0.12 * sin(along * 2.3 + f32(k) * 1.9) + 0.05 * sin(along * 7.1 + f32(k));
     m = min(m, abs(dot(q - o, vec2f(dir.y, -dir.x)) - wob));
   }
-  // the crown across the slope and the flanks down it, when the crack releases a slab
+  // the crown and flanks, when the crack releases a slab
   if (F.crk.x < 0.0) {
     let c = F.crk.x;
     let hw = F.crk.y;
@@ -1406,7 +1393,7 @@ fn fsNear(i: NearOut) -> MainOut {
   let dy = dpdy(p);
   // the pit's mouth and its ramp are a hole in the snow
   if (abs(p.x) < pitSide() && p.z > -pitBack() && p.z < pitEnd()) { discard; }
-  // a slab released round the pit by a load test's crack: it, and the snow round its crown and flanks, are boxes
+  // the released slab and the snow round it are drawn as boxes instead
   if (F.crk.w > 0.5 && abs(p.x) < F.crk.y + 0.5 && p.z > F.crk.x - 0.5 && p.z < -pitBack()) { discard; }
   var n = normalize(cross(dy, dx));
   if (n.y < 0.0) { n = -n; }
@@ -1416,7 +1403,7 @@ fn fsNear(i: NearOut) -> MainOut {
   let snowHere = F.look.y >= 0.0;
   var col = vec3f(0.0);
   if (r < PLANE_R1 && snowHere) {
-    // the snow round the pit: the slope's plane with drifts, ripples and the surface layer's own look
+    // the snow round the pit: the slope's plane with drifts, ripples and the surface layer's look
     let N = F.nvec.xyz;
     let t1 = vec3f(1.0, 0.0, 0.0);
     let t2 = normalize(cross(t1, N));
@@ -1443,7 +1430,7 @@ fn fsNear(i: NearOut) -> MainOut {
     let sh = localShadow(p, nn) * treeShadow(p);
     let sky = LT.sky.rgb * (0.62 + 0.38 * nn.y);
     col = shadeSnow(s, p, nn, sky, sh, sp, t1, t2, px);
-    // blend into the far land's look where the plane gives way to the 10 m surface
+    // blend into the far terrain's look
     let wl = smoothstep(PLANE_R0, PLANE_R1, r);
     if (wl > 0.0) {
       let lcol = landColour(p, n, p.y + F.site.x, px, 1.0, cloudShade(p), true);
@@ -1459,7 +1446,7 @@ fn fsNear(i: NearOut) -> MainOut {
   return o;
 }
 
-// the snow of the block, the pit's walls and floor, and what is put on the block
+// the block, the pit's walls and floor, and anything placed on the block
 @fragment
 fn fsBox(i: BoxOut) -> MainOut {
   let N = F.nvec.xyz;
@@ -1471,7 +1458,7 @@ fn fsBox(i: BoxOut) -> MainOut {
   let H = F.b.x;
   let view = u32(F.a.z);
   if (i.mat == 3u) {
-    // the load: a stack of steel plates 2.5 cm thick, dull galvanised, the gaps between them dark on the sides
+    // the load: stacked steel plates 2.5 cm thick, with dark gaps
     let L = F.sun.xyz;
     let V = normalize(F.eye.xyz - p);
     let sh = localShadow(p, n) * treeShadow(p);
@@ -1503,7 +1490,7 @@ fn fsBox(i: BoxOut) -> MainOut {
     return o;
   }
   if (i.mat == 7u) {
-    // the snow stake: white, a black mark every 10 cm and a red one every metre
+    // snow stake: white, with black marks every 10 cm and red every metre
     let L = F.sun.xyz;
     let sh = localShadow(p, n);
     let m = i.local.z;
@@ -1524,13 +1511,13 @@ fn fsBox(i: BoxOut) -> MainOut {
     let L = F.sun.xyz;
     let sh = localShadow(p, n);
     var c = alb / PI * (LT.sun.rgb * max(dot(n, L), 0.0) * sh + LT.sky.rgb * 0.8 + LT.fog.rgb * 2.0);
-    // it holds its colour by night, as a lamp would show it
+    // it keeps its colour at night, as if lit
     c = max(c, alb * 0.04 / max(LT.sky.w, 1e-3) * LT.fog.w);
     o.colour = vec4f(c, 1.0);
     return o;
   }
-  // snow: material 0 the block at this hour, 1 the slab sliding off (from its own hour), 10 the pit's walls and floor,
-  // 12 the slope round the pit where a spreading crack released its slab (the same layers, lit as open snow)
+  // snow materials: 0 the block, 1 the sliding slab, 10 the pit's walls and floor, 12 the slope round the pit where a
+  // slab was released
   var hour = u32(F.a.x);
   var nl = u32(F.c.x);
   var height = H;
@@ -1542,7 +1529,7 @@ fn fsBox(i: BoxOut) -> MainOut {
     recH = F.rec.y;
   }
   let w = i.local.z;
-  // a top face reads its layer at its own height, not where the cut's unevenness has moved it
+  // a top face reads the layer at its own height, not at the crumbled surface's
   let topFace = i.faceAxis == 2u && dot(normalize(i.normal), N) > 0.5 && i.mat != 10u;
   let depth = select(max(height - w, 0.0), max(height - i.wTop, 0.0), topFace);
   let at = layerAt(hour, nl, depth);
@@ -1551,7 +1538,7 @@ fn fsBox(i: BoxOut) -> MainOut {
   let isSurface = isTop && abs(w - height) < 0.01;
   let isFloor = i.mat == 10u && i.faceAxis == 2u;
   let isRamp = i.mat == 10u && i.faceAxis == 3u;
-  // the face's own axes: t1 along the face across, t2 along the face up (towards the snow's surface)
+  // the face's axes: t1 across, t2 up towards the snow surface
   var t1 = vec3f(0.0, 1.0, 0.0);
   if (i.faceAxis == 0u) { t1 = vec3f(0.0, 0.0, 1.0); }
   if (i.faceAxis >= 1u) { t1 = vec3f(1.0, 0.0, 0.0); }
@@ -1565,7 +1552,7 @@ fn fsBox(i: BoxOut) -> MainOut {
   if (isFloor) {
     s = snowOf(hour, max(nl, 1u) - 1u);
     if (F.look.y >= 0.0 && s.kind == 6u && F.look.z < 0.5) {
-      // crumbs from cutting the walls and the block: clumps of a few centimetres, more near them
+      // crumbs from digging: clumps of a few centimetres, more of them near the walls and block
       let toWall = min(pitSide() - abs(i.local.x), i.local.y + pitBack());
       let toBlock = max(abs(i.local.x), abs(i.local.y)) - 0.5;
       let near = max(1.0 - smoothstep(0.0, 0.35, toWall), 1.0 - smoothstep(0.0, 0.25, toBlock));
@@ -1576,7 +1563,7 @@ fn fsBox(i: BoxOut) -> MainOut {
       s.grain = mix(s.grain, 0.0008, crumb);
     }
   }
-  // the cut faces: brushed, so hard layers stand proud and soft ones are scooped out; the saw's and the shovel's marks
+  // cut faces: brushed, so hard layers stand out and soft ones are scooped in, with saw and shovel marks
   if (!isTop && !isFloor && !isRamp && s.kind != 6u) {
     let e = 0.004;
     let k = smoothstep(0.6, 2.5, e / max(px, 1e-5));
@@ -1612,20 +1599,20 @@ fn fsBox(i: BoxOut) -> MainOut {
       n = normalize(n - (t1 * un.y + t2 * un.z));
     }
   }
-  // a dug or cut face's matte texture: centimetre blotches, and small pits where clumps of grains came away
+  // matte texture: centimetre blotches, and small pits where clumps came away
   if (s.kind != 6u && !isSurface && !isFloor) {
     let k1 = smoothstep(0.4, 1.5, 0.02 / max(px, 1e-5));
     let bl = vnoise3(vec3f(sp * 38.0, 1.0)) - 0.5;
     let pitc = smoothstep(0.78, 0.92, vnoise3(vec3f(sp * 70.0, 4.0)));
     s.alb *= 1.0 + k1 * (bl * select(0.05, 0.08, i.mat == 10u) - pitc * 0.12);
   }
-  // each layer its own tone, as real ones differ (bands a brushed wall shows from a few metres), and the grains' speckle.
-  // The tone is drawn from when the layer was laid, which stays as the record plays (its age doesn't)
+  // Vary the tone by layer, plus grain speckle. The tone comes from when the layer was laid, so it doesn't change as
+  // the record plays.
   if (s.kind != 6u && !isSurface) {
     let born = recH - LL(hour, at.li, 4u);
     let tone = hash3(vec3f(floor(born / 6.0), f32(s.kind), 5.0));
     s.alb *= 0.955 + 0.07 * tone;
-    // where the hardness changes the brushed wall steps, and the step's edge shows as a fine dark line
+    // a fine dark line where the hardness changes
     let edgeW = max(0.0018, px * 0.8);
     var line = 0.0;
     if (at.dTop < edgeW && at.li > 0u) { line = max(line, abs(snowOf(hour, at.li - 1u).hard - s.hard)); }
@@ -1649,7 +1636,7 @@ fn fsBox(i: BoxOut) -> MainOut {
       n = normalize(n + side * (1.0 - min(eu, es) / (bev * 1.5)) * 0.9);
     }
   }
-  // where faces meet (the floor and the walls, the walls with each other, the block and the floor) less light reaches
+  // less light where faces meet
   var occ = 1.0;
   {
     let P = pitSide();
@@ -1680,13 +1667,12 @@ fn fsBox(i: BoxOut) -> MainOut {
     sky = pitLight(p + normalize(i.normal) * 0.002, normalize(i.normal), H, select(H, Hb, F.b.z >= 0.0));
   }
   var col = shadeSnow(s, p, n, sky * occ, sh, sp, t1, t2, px);
-  // a slab released round the pit keeps the cracks that broke it as it slides: they're drawn where they were on the
-  // surface before the slide (the box's own u and s), so they ride down with it, and the crown's and flanks' lines
-  // stay on the snow round them. (The bed it leaves bare has none.)
+  // on a released slab, draw the surface cracks where they were before it slid (the box's own u and s), so they move
+  // with it
   if (i.mat == 12u && isTop && i.wTop > H - 0.01) {
     col *= crackMark(vec3f(i.local.x, 0.0, i.local.y), px);
   }
-  // light that goes into the snow and comes out bluer, strongest where the sun lights the snow round about
+  // subsurface light: bluer, and strongest near sunlit snow
   if (s.kind != 6u || F.look.z > 0.5) {
     let deep = vec3f(0.75, 0.88, 1.0) * s.alb * 0.3;
     col += deep * (LT.sky.rgb * 0.035 + LT.sun.rgb * max(F.sun.y, 0.0) * 0.02) / PI;
@@ -1695,7 +1681,7 @@ fn fsBox(i: BoxOut) -> MainOut {
   if (view != 0u && (i.mat == 0u || i.mat == 1u)) {
     var base = kindColour(snow.kind);
     if (view == 2u) {
-      // the load test rated the step's own layers: those drawn above them (snow coming in) have no rating yet
+      // layers drawn above the step's own (snow coming in) have no load test rating
       let ri = i32(at.li) - i32(round(F.rec.z));
       if (i.mat == 0u && ri >= 0 && res[u32(ri) * 8u] > 0.5) {
         var v = res[u32(ri) * 8u + 1u];
@@ -1709,21 +1695,20 @@ fn fsBox(i: BoxOut) -> MainOut {
     }
     // a layer's edge as a fine dark line
     if (min(at.dTop, at.dBot) < max(0.0015, px * 0.7) && !isTop) { base *= 0.78; }
-    // lit as a matte paint by day; by night it holds its colour, as under a lamp
+    // matte paint by day; at night it keeps its colour, as if lit
     let lightLvl = (LT.sun.rgb * max(dot(n, F.sun.xyz), 0.0) * sh + sky) / PI;
     let night = 0.6 / max(LT.sky.w, 1e-3);
     col = base * max(lightLvl, vec3f(night * 0.35));
   }
-  // the layer the pointer is on (or the run of layers a label names), outlined on the cut faces in a colour that
-  // holds whatever the light
+  // outline the hovered layer, or the run a label names, in a colour that shows in any light
   if (F.hl.z > 0.5 && i.mat == 0u && !isTop) {
     let lw = max(0.0025, px * 1.5);
     if (depth > F.hl.x - lw && depth < F.hl.y + lw && (depth < F.hl.x + lw || depth > F.hl.y - lw)) {
       col = vec3f(1.0, 0.78, 0.28) * 1.3 / max(LT.sky.w, 1e-3) / max(LT.wb.rgb, vec3f(0.5));
     }
   }
-  // the plane that gave in the load test, and the crack running along it: drawn as far as it has run from where it
-  // started (F.ext.y < 0: the whole plane), and through the pit's walls too when it spreads through the slope (F.ext.w)
+  // the failed plane, and the crack along it as far as it has run (F.ext.y < 0: all of it), through the pit's walls
+  // if it spreads (F.ext.w)
   let fd = F.b.z;
   let onWall = (i.mat == 10u && !isFloor && !isRamp && F.ext.w > 0.5) || (i.mat == 12u && F.ext.w > 0.5);
   if (fd >= 0.0 && (i.mat == 0u || onWall) && abs(depth - fd) < max(0.005, px) && !isTop) {
@@ -1770,7 +1755,8 @@ fn vsFlake(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   let r = vec3f(h1(ii * 4u), h1(ii * 4u + 1u), h1(ii * 4u + 2u));
   let r4 = h1(ii * 4u + 3u);
   let t = F.a.w;
-  // flakes fill a box round the eye that wraps as they fall and drift, fixed to the ground so they don't follow the eye
+  // snowflakes fill a box round the eye that wraps as they fall; it is fixed to the ground so they don't follow the
+  // camera
   let span = 9.0;
   let fall = select(0.7 + 0.6 * r4, 6.5 + 2.5 * r4, rain);
   var vel = vec3f(F.wind.x, -fall, F.wind.z) * vec3f(0.85, 1.0, 0.85);
@@ -1802,7 +1788,7 @@ fn vsFlake(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
   o.len = L;
   o.rain = select(0u, 1u, rain);
   let d = length(rel);
-  // near the eye a flake is out of focus and fades; far ones go into the haze
+  // flakes near the eye are out of focus and fade; far ones fade into the haze
   o.fade = smoothstep(0.25, 0.9, d) * (1.0 - smoothstep(span * 0.32, span * 0.5, d)) / max(1.0, L * 0.35) * (size0 * size0) / (size * size);
   o.light = (LT.sky.rgb * 0.9 + LT.sun.rgb * 0.5) / PI * 1.1;
   return o;
@@ -1822,8 +1808,8 @@ fn fsFlake(i: FlakeOut) -> @location(0) vec4f {
 
 // ---------------------------------------------------------------- the trees round the site
 
-// A subalpine fir or mountain hemlock: a narrow spire of drooping tiers round a trunk, each tier's edge ragged, standing
-// in the snow on the near ground. Its place, height and crown come from the canopy map (terrain.ts plants them).
+// Trees near the site (subalpine fir or mountain hemlock): a narrow spire of drooping, ragged tiers round a trunk.
+// terrain.ts places them from the canopy map.
 const TIERS: u32 = 6u;
 const SEG: u32 = 8u;
 
@@ -1835,7 +1821,7 @@ struct TreeOut {
   @builtin(position) pos: vec4f,
   @location(0) world: vec3f,
   @location(1) normal: vec3f,
-  @location(2) local: vec3f,              // x: 1 at a tier's outer edge, 0 by the trunk; y: height up the tree (0 to 1); z: -1 on the trunk
+  @location(2) local: vec3f,              // x: 1 at a tier's outer edge, 0 at the trunk; y: height up the tree (0 to 1); z: -1 on the trunk
   @location(3) @interpolate(flat) seed: f32,
 };
 
@@ -1914,7 +1900,7 @@ fn fsTree(i: TreeOut) -> MainOut {
     alb = vec3f(0.06, 0.045, 0.035);
     occ = 0.35;
   } else {
-    // needles: dark green, varying from tree to tree; the tier darker inside, under the one above
+    // needles: dark green, varied by tree, darker inside and under each tier
     let tone = 0.8 + 0.4 * i.seed;
     alb = vec3f(0.022, 0.040, 0.028) * tone;
     occ = mix(0.35, 1.0, i.local.x);
@@ -1922,8 +1908,7 @@ fn fsTree(i: TreeOut) -> MainOut {
     let ang = atan2(p.z - (p.z - n.z), p.x - (p.x - n.x));
     let tw = noised(vec2f(ang * 9.0 + i.seed * 40.0, i.local.y * 60.0)).x;
     n = normalize(n + vec3f(0.0, tw * 0.25, 0.0));
-    // snow lying on the tiers after a fall: on the upper, outer parts
-    // snow lies in clumps on the tiers' upper, outer parts: more of them the more snow the trees hold
+    // snow in clumps on the tiers' upper, outer parts after a fall
     let lie = (n.y + 0.35 * noised(p.xz * 2.3 + vec2f(i.seed * 9.0, p.y * 1.7)).x) * smoothstep(0.1, 0.5, i.local.x);
     let snowAmt = smoothstep(0.62 - 0.4 * F.look.w, 0.68 - 0.4 * F.look.w, lie) * step(0.02, F.look.w);
     alb = mix(alb, vec3f(0.80, 0.83, 0.87), snowAmt);

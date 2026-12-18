@@ -1,47 +1,20 @@
-// The page's stability, headless on the 3090: the four faults a stress check found on 9 December 2026, each made to
-// happen again. On the build of 8 December (cfcc523) all 17 parts fail; after the fixes they all pass.
+// Regression checks for faults that once froze or broke the page:
+//   switch: changing case while the current step is past the end of the new run
+//   throw: an error in one frame must not stop the frame loop
+//   race: two case switches in flight, and a switch whose files fail to load
+//   lost: the GPU device lost or its process crashed, while running and while loading
+//   wide: a canvas larger than the GPU's largest texture
 //
-//   node checks/stability.mjs [out-dir] [dist-dir | base-url]
-//
-// Serves dist/ (or the folder given) on 127.0.0.1:5218, unless an address is given. Each part opens the page afresh:
-// 1. switch: a case switch on a 20 Mbit/s line from a step past the end of the new case's run (after pausing and
-//    dragging the scrubber, at the scrubber's end, from the crown, into a live run and out of one): the frame loop
-//    keeps running, nothing is logged, and the new case shows at a step inside its run;
-// 2. throw: a frame made to throw doesn't stop the frame loop, and the error is logged once, not every frame;
-// 3. race: two switches in flight, the first one's files slow (picked from the Case menu, and by arrow keys in it):
-//    the menu and the block agree on the last one picked. And a switch whose files don't come: the menu goes back
-//    to the case shown and the panel says so; the same switch again, the files coming, comes;
-// 4. lost: the graphics card lost (the device destroyed, reason "destroyed"; the GPU process crashed, "unknown"):
-//    within 2 s a message with a reload button; the frame loop stops; no page error, and nothing more in the console
-//    after the first second; the reload comes back to the same case, hour and view (a baked case, a live run with its
-//    settings, and one playing). Also lost while loading: the loading screen says so, with "Try again";
-// 5. wide: a canvas over the GPU's largest texture (8,192 px a side): drawn within it, with the screen's shape, not
-//    black, and no GPU error.
+//   node checks/stability.mjs [out-dir] [dist-dir | url]
 
-import { spawn } from "node:child_process";
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch, serve } from "./browser.mjs";
 
 const here = new URL("..", import.meta.url).pathname;
 const [out = `${here}checks/out-stability`, target = `${here}dist`] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-let server = null;
-let base = target.endsWith("/") ? target : `${target}/`;
-if (!/^https?:/.test(target)) {
-  server = spawn("python3", ["-m", "http.server", "5218", "--bind", "127.0.0.1", "--directory", target], { stdio: "ignore" });
-  base = "http://127.0.0.1:5218/";
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(base)).ok) break;
-    } catch {}
-    await sleep(100);
-  }
-}
+const base = !/^https?:/.test(target) ? await serve(5218, target) : target.endsWith("/") ? target : `${target}/`;
 const manifest = await (await fetch(`${base}data/manifest.json`)).json();
 
 let failures = 0;
@@ -52,10 +25,9 @@ const verdict = (name, problems, detail = "") => {
   } else console.log(`[${name}] ok${detail ? `: ${detail}` : ""}`);
 };
 
-const launch = () => chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
 let browser = await launch();
 
-/** A fresh page: its console errors and warnings and its page errors, with the time they came. */
+/** A fresh page, recording its console and page errors with timestamps. */
 async function open(name, query, { viewport = { width: 1440, height: 900 }, dpr = 1, wait = true, loseAtOnce = false } = {}) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: dpr });
   const page = await ctx.newPage();
@@ -118,7 +90,7 @@ async function throttle(page, mbit) {
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 40, downloadThroughput: (mbit * 1e6) / 8, uploadThroughput: (mbit * 1e6) / 8 });
 }
 
-/** The last step of a case's run, and the years it covers (a live run's from its own file). */
+/** The last step of a case's run and the years it covers. */
 const spans = new Map();
 async function span(id) {
   if (spans.has(id)) return spans.get(id);
@@ -142,7 +114,7 @@ async function span(id) {
   return s;
 }
 
-/** What is wrong with the screen for case `id`: the menu, the run behind the scrubber, the hour, the readout's date. */
+/** What's wrong on screen for case `id`: the menu, scrubber, hour or date. */
 async function shows(page, id) {
   const st = await state(page);
   const sp = await span(id);
@@ -227,7 +199,7 @@ for (const [name, query, before, to] of SWITCHES) {
 // ---------------------------------------------------------------- 3. two switches in flight
 
 const RACES = [
-  // name, how the page opens, the files that come slowly (2.5 s late), what is picked first, then
+  // name, opening query, files delayed by 2.5 s, first pick, then
   ["crown-then-colder", "?cond=asis&hour=1200", /crown/, "crown", "colder"],
   ["paradise-then-crown", "?cond=asis&hour=1200", /paradise-2010|near-paradise|forest-paradise/, "paradise-2010", "crown"],
   ["live-then-colder", "?cond=asis&hour=1200", /\/live\//, "live-crown", "colder"],
@@ -241,7 +213,7 @@ for (const [name, query, slow, first, then] of RACES) {
   });
   let want = then;
   if (first === "ArrowDown") {
-    // the Case menu has the keys: south, then down to the first Paradise winter (slow), then the second
+    // picked by keyboard: south, then down to the first Paradise winter (slow), then the second
     await page.focus("#cond");
     await page.keyboard.press("ArrowDown");
     await sleep(150);
@@ -264,8 +236,7 @@ for (const [name, query, slow, first, then] of RACES) {
   await ctx.close();
 }
 
-// a switch whose files don't come (the crown's ground refused), then the same switch again with them coming: the menu
-// goes back to the case shown and the panel says so; the second try comes
+// a switch whose files fail: the menu goes back and the panel says so; trying again works
 {
   const { ctx, page, log } = await open("switch-failed", "?cond=asis&hour=1200");
   let refuse = true;
@@ -286,7 +257,7 @@ for (const [name, query, slow, first, then] of RACES) {
   if (!came) problems.push("the second try didn't come");
   if (!runs) problems.push("the frame loop stopped");
   problems.push(...why);
-  // the browser's own line for the refused file and the page's one line are expected; nothing else
+  // only the browser's line for the failed file and the page's own line are expected
   const other = log.filter((l) => l.kind === "pageerror" || !/503|didn't load/.test(l.text));
   if (other.length) problems.push(`${other.length} errors: ${say(other)}`);
   verdict("switch failed, then again", problems, `"${said}"; then ${st.cond}, ${st.when}`);
@@ -295,8 +266,8 @@ for (const [name, query, slow, first, then] of RACES) {
 
 // ---------------------------------------------------------------- 4. the graphics card lost
 
-/** Lose the device as `how` says, then: the message and its reload button, the loop stopped, the console quiet; the
- * reload's address and what it opens. */
+/** Lose the device as `how` says, then check the message, the stopped loop, the quiet console and where the reload
+ * goes. */
 async function lose(name, query, how, setup, expect) {
   const { ctx, page, log } = await open(`lost-${name}`, query);
   if (setup) await setup(page);
@@ -417,6 +388,5 @@ await lose("gpu-crash", "?cond=asis&hour=1100&play=1&mode=0", "crash", null, (_b
 }));
 
 await browser.close();
-if (server) server.kill();
 console.log(failures ? `${failures} failed` : "all good");
 process.exit(failures ? 1 : 0);

@@ -1,6 +1,6 @@
-// The snow model run live on the GPU (column.wgsl): load a case's hours of weather and the column's starting state
-// that live/bake_live.py baked, run one or more columns with any settings, and hand back a run the page draws and
-// load-tests like a baked one (hourly, or once a day at the snow station's hour for Paradise).
+// Runs the snow model live on the GPU (column.wgsl): loads a case's weather and starting state from
+// live/bake_live.py, runs one or more columns with any settings, and returns a run the page can draw like a baked
+// one.
 
 import code from "./column.wgsl";
 import { type Case, type Condition, type Manifest, Run } from "./data";
@@ -28,10 +28,10 @@ export interface LiveMeta {
   reference: string[];
   baked?: string;
   winter?: number;
-  ext?: number; // floats an hour of the light and wind direction the teaching rules read (live/teach.py's EXT), after the reference
+  ext?: number; // floats per hour of sun and wind direction for the teaching rules (EXT in live/teach.py)
 }
 
-/** A spell of the course's made-up winters (live/bake_made.py): whole local days of the record at the course's slope. */
+/** A spell of weather in a made-up winter (live/bake_made.py): whole local days from the record. */
 export interface MadeSpell {
   id: string;
   kind: string;
@@ -49,7 +49,7 @@ export interface MadeSpell {
   from: string;
 }
 
-/** A made-up winter: its spells in order, each one's hours in the winter, and the slabs the model let go by itself. */
+/** A made-up winter: its spells in order, their hours, and any slabs the model released. */
 export interface MadeWinter {
   id: string;
   name: string;
@@ -64,7 +64,7 @@ export interface MadeWinter {
   settings?: Record<string, number>;
 }
 
-/** made.json: the slope, the settings and the hour layout of a live case, with every spell and the winters' recipes. */
+/** made.json: the slope, settings, spells and winters. */
 export interface MadeIndex extends LiveMeta {
   /** Foehn's skier factor for slopes of 0 to 60 degrees, one a degree (lesson 6 tilts the load test). */
   skier_factor_deg?: number[];
@@ -74,7 +74,7 @@ export interface MadeIndex extends LiveMeta {
 }
 
 const CHUNK = 168; // hours a dispatch: a week
-const NP = 64; // settings per column on the GPU: column.PARAMS, then the share of the wind-moved snow at 63 (column.wgsl)
+const NP = 64; // settings per column: column.PARAMS, then the share of wind-moved snow at 63
 const STRENGTH = ["slab_min_m", "wet_strength", "index_mass", "skier_load", "norm_load", "dense_scale", "sinter_from_d", "sinter_to_d", "ski_pen", "contrast",
   "facet_load", "facet_cap", "sn_release"];
 
@@ -127,8 +127,7 @@ export class LiveColumn {
     return { idx, buf };
   }
 
-  /** A made-up winter as a live case: its spells' hours joined in order (forcing, drawing, light and wind direction),
-   * from the bare column. */
+  /** Build a made-up winter as a live case by joining its spells, starting from bare ground. */
   static made(device: GPUDevice, idx: MadeIndex, buf: ArrayBuffer, winter: string): LiveColumn {
     const w = idx.winters.find((x) => x.id === winter);
     if (!w) throw new Error(`no made-up winter "${winter}"`);
@@ -162,7 +161,7 @@ export class LiveColumn {
     return new LiveColumn(device, meta, out.buffer);
   }
 
-  /** Whether the teaching rules that need the hours' sun and wind direction (a slope turned, wind loading) can run. */
+  /** Whether this case has the sun and wind data the aspect and wind rules need. */
   get canTurn(): boolean {
     return this.ext !== null;
   }
@@ -174,7 +173,7 @@ export class LiveColumn {
     return new LiveColumn(device, meta, buf);
   }
 
-  /** The study's settings for this case with some changed by name (drift_share is the share of the wind-moved snow). */
+  /** The study's settings with some changed by name (drift_share is the share of wind-moved snow). */
   settings(over: Record<string, number> = {}): number[] {
     const p = this.meta.params.slice();
     for (const [k, v] of Object.entries(over)) {
@@ -184,13 +183,13 @@ export class LiveColumn {
     return p;
   }
 
-  /** How many stacks a run keeps per drawn column: every hour, or once a day for a daily case. */
+  /** Stacks kept per drawn column: hourly, or daily for a daily case. */
   snaps(): number {
     return Math.floor((this.meta.hours - 1) / this.meta.step_h) + 1;
   }
 
-  /** Run one column per settings vector over every hour. Returns each hour's diagnostics for every column, and the
-   * stacks (lmax layers each, from the surface down, every step_h hours) for the first `snapcols` columns. */
+  /** Run one column per settings vector over every hour. Returns hourly diagnostics for all columns, and stacks every
+   * step_h hours for the first `snapcols`. */
   async run(sets: number[][], lmax: number, snapcols = 1): Promise<LiveOutput> {
     const d = this.device;
     const H = this.meta.hours;
@@ -267,8 +266,8 @@ export class LiveColumn {
     return { out, lay, ms: performance.now() - t0, cols };
   }
 
-  /** teach.slope_sw (column.wgsl's slopeSw): the hour's mean shortwave on a slope of the run's angle facing `aspect`
-   * degrees from north, with the site's horizon and sky view; for the readout and chart of a slope turned another way. */
+  /** teach.slope_sw on the CPU: mean shortwave on a slope facing `aspect`, for the readout and chart of a turned
+   * slope. */
   slopeSw(h: number, aspect: number): number {
     return this.slopeLight(h, aspect)[0];
   }
@@ -295,9 +294,8 @@ export class LiveColumn {
     return [tot / 2, beam / 2];
   }
 
-  /** A run the page draws and load-tests like a baked one, from column 0 of a live run. For a daily case each step is
-   * the model at the station's hour with the day's weather after it, as bake.py's daily steps are; `measured` lends
-   * its measured depth and water. */
+  /** Turn column 0 of a live run into a run the page can draw. Daily cases use the model at the station's hour with
+   * the following day's weather, as bake.py does. `measured` supplies the measured depth and water. */
   toRun(m: Manifest, kase: Case, settings: number[], live: LiveOutput, name: string, measured?: Run): Run {
     const H = this.meta.hours;
     const every = this.meta.step_h;
@@ -315,8 +313,8 @@ export class LiveColumn {
     const tOff = settings[pn.t_offset];
     const aspect = this.ext ? settings[pn.aspect_deg] ?? -1 : -1;
     const windLoad = !!this.ext && (settings[pn.wind_load] ?? 0) > 0;
-    // a slope turned to face another way is drawn on the site's own slope with the sun and the wind turned instead,
-    // by the same angle the other way, so the light and wind meet the block as they would the turned slope
+    // a turned slope is drawn by turning the sun and wind the other way instead, so they still meet the block at the
+    // right angle
     const turn = aspect >= 0 ? ((this.meta.site.faces_deg - aspect) * Math.PI) / 180 : 0;
     const ct = Math.cos(turn), st = Math.sin(turn);
     const { out, lay, cols } = live;
@@ -339,7 +337,7 @@ export class LiveColumn {
       set("storm_snow_min", out[o + 28]);
       set("mid_min", out[o + 30]);
       set("old_min", out[o + 31]);
-      // the step's weather: the hour's, or for a daily step the day's after the station's hour (means; the wind's highest)
+      // the step's weather: the hour's, or for a daily step the following day's means and peak wind
       const span = Math.min(every, H - h);
       let ta = 0, rh = 0, wind = 0, sw = 0, lw = 0, sn = 0, rn = 0, dr = 0, rel = 0, relm = 0;
       for (let k = 0; k < span; k++) {
@@ -352,7 +350,7 @@ export class LiveColumn {
         sn += this.forcing[fo + 6];
         rn += this.forcing[fo + 7];
         const ok = (h + k) * cols * N;
-        // the wind-moved snow: what the column took this hour (laid less stripped) when the wind rule runs, else the input
+        // wind-moved snow: what the column gained or lost if the wind rule is on, else the input
         dr += windLoad ? out[ok + 13] / (scale > 0 ? scale : 1) : this.forcing[fo + 8] * share;
         rel += out[ok + 8];
         relm = Math.max(relm, out[ok + 9]);

@@ -1,6 +1,5 @@
-// The load test on the GPU (loadtest.wgsl): every layer of one hour's stack, rated by the model's own strength law,
-// with an extra weight on top and a skier's line load. The results stay in a storage buffer the renderer reads, and
-// come back to the page for the readout.
+// The load test on the GPU (loadtest.wgsl): rates every layer of one hour's stack under an extra weight and a skier's
+// line load. Results stay in a buffer for the renderer and are read back for the readout.
 
 import code from "./loadtest.wgsl";
 import type { Run } from "./data";
@@ -10,13 +9,13 @@ export interface LayerResult {
   natural: number; // with the extra weight on top
   skier: number; // at the line load; -1 where the skier index does not look at the layer
   breakWeight: number; // kg/m2 that brings it to 1; 0 if already there; -1 if none up to 4,096
-  breakLine: number; // N/m that brings its skier index to 1; -1 where the skier index does not look at it
+  breakLine: number; // N/m that brings its skier index to 1; -1 if not rated
   top: number; // m below the snow surface
   dz: number;
   natural0: number; // with nothing on top
   // how a crack in the layer spreads (the teaching rule, live/crack.py; -1 where not rated)
   rc: number; // m: the critical crack length on this slope
-  propLine: number; // N/m: the line load at which a person fails a stretch that long (-1: not up to MAX_LINE)
+  propLine: number; // N/m at which a person's crack reaches that length (-1: not up to MAX_LINE)
   rcFlat: number; // m: on flat ground
   propLineFlat: number; // N/m: a person on flat ground (-1: not up to MAX_LINE)
   collapse: number; // m the slab drops when the layer collapses
@@ -24,11 +23,11 @@ export interface LayerResult {
   slideDeg: number; // the slope a slab on this layer slides on once it is broken
 }
 
-/** The heaviest line load the crack rule looks under: Gaume and Reuter's (2017) skier jumping (crack.JUMPING_N_M). */
+/** Largest line load the crack rule tries: Gaume and Reuter's (2017) jumping skier (crack.JUMPING_N_M). */
 export const MAX_LINE = 3900;
 
 export interface Weakest {
-  layer: number; // -1: nothing gives
+  layer: number; // -1: nothing fails
   load: number;
 }
 
@@ -63,7 +62,7 @@ export class LoadTest {
 
   setRun(run: Run) {
     this.layersBuf?.destroy();
-    // the run's steps, and room for one more: the block between two steps as the record plays (between, writeBetween)
+    // every step, plus one slot for the in-between block (between, writeBetween)
     const steps = run.steps * this.lmax * 6 * 4;
     this.layersBuf = this.device.createBuffer({ size: Math.max(run.layers.byteLength, steps) + this.lmax * 6 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST, label: "layers" });
     this.device.queue.writeBuffer(this.layersBuf, 0, run.layers);
@@ -79,19 +78,18 @@ export class LoadTest {
     this.run = run;
   }
 
-  /** Where in the layers buffer the block between two steps goes: one past the run's last step. */
+  /** Index of the in-between block: one past the last step. */
   get between(): number {
     return this.run!.steps;
   }
 
-  /** Put the block between two steps where the renderer reads it: its layers from the surface down, six numbers each,
-   * as a step's are. */
+  /** Write the in-between block for the renderer: layers from the surface down, six numbers each. */
   writeBetween(layers: Float32Array<ArrayBuffer>) {
     this.device.queue.writeBuffer(this.layersBuf!, this.run!.steps * this.lmax * 6 * 4, layers);
   }
 
-  /** Rate every layer at hour h with `extra` kg/m2 on top and `lineLoad` N/m, and read the results back. With `slope`,
-   * on a slope of that steepness instead of the run's own (the course's lesson 6: the same layers, tilted). */
+  /** Rate every layer at hour h with `extra` kg/m2 on top and `lineLoad` N/m. `slope` overrides the run's own slope
+   * angle (lesson 6). */
   compute(h: number, extra: number, lineLoad: number, slope?: { sin: number; cos: number; skf: number }): Promise<LayerResult[]> {
     const run = this.run!;
     const c = run.cond;
@@ -157,8 +155,8 @@ function parse(a: Float32Array, c: Float32Array, lmax: number): LayerResult[] {
   return out;
 }
 
-/** The layer a person sets off a spreading crack in first (the least line load), on this slope or, for `flat`, from
- * flat ground below; -1 if none up to MAX_LINE. */
+/** The layer where a person's crack spreads at the lowest load, on this slope or from flat ground below (`flat`); -1
+ * if none up to MAX_LINE. */
 export function firstToSpread(r: LayerResult[], flat = false): Weakest {
   let best: Weakest = { layer: -1, load: -1 };
   r.forEach((x, i) => {
@@ -168,7 +166,7 @@ export function firstToSpread(r: LayerResult[], flat = false): Weakest {
   return best;
 }
 
-/** The layer that gives first under a growing weight, and the weight. */
+/** The first layer to fail under a growing weight, and that weight. */
 export function weakestUnderWeight(r: LayerResult[]): Weakest {
   let best: Weakest = { layer: -1, load: -1 };
   r.forEach((x, i) => {
@@ -177,7 +175,7 @@ export function weakestUnderWeight(r: LayerResult[]): Weakest {
   return best;
 }
 
-/** The layer that gives first under a growing line load, and the load. */
+/** The first layer to fail under a growing line load, and that load. */
 export function weakestUnderSkier(r: LayerResult[]): Weakest {
   let best: Weakest = { layer: -1, load: -1 };
   r.forEach((x, i) => {

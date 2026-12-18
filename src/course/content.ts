@@ -1,6 +1,4 @@
-// The course's outline: four units, fourteen
-// lessons and a final challenge, with a short path through lessons 1, 3, 5, 8, 9, 13 and 14. Lesson 15, the real slope,
-// isn't built yet and isn't listed.
+// The course outline. The short path is lessons 1, 3, 5, 8, 9, 13 and 14.
 
 /** A placeholder: the course gets its own name later. */
 export const COURSE_NAME = "Why snow slides";
@@ -15,8 +13,8 @@ export interface LessonInfo {
 
 const L = (n: number, title: string, minutes: number, short = false, built = false): LessonInfo => ({ n, title, minutes, short, built });
 
-/** The final challenge, after lesson 14: its number in the lesson player and in the progress kept (?lesson=final opens
- * it too). Lesson 15, the real slope, keeps its own number for later. */
+/** The final challenge's number in the player and in saved progress (?lesson=final also opens it). 15 is kept free
+ * for a later lesson. */
 export const FINAL = 20;
 export const FINAL_INFO: LessonInfo = { n: FINAL, title: "Three slopes, one forecast", minutes: 10, short: false, built: true };
 

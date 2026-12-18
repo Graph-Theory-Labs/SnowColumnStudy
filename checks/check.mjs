@@ -1,39 +1,14 @@
-// Headless checks of the snow block on an RTX 3090, through Playwright.
-//
-//   node checks/check.mjs [out] [base]
-//
-// Serves dist/ on 127.0.0.1:5212 unless a base address is given. Then:
-// 1. numbers: at every reference hour of every condition (checks/reference.json, written by bake.py from the model's
-//    own run and its own strength law), the GPU's lowest natural and skier indices, the weight that breaks the block
-//    and the skier's line load that does, with the layer each one breaks at, must match;
-// 2. shots: the block at chosen hours and views, the two load tests, and a phone-sized view;
-// 3. surface hoar placed by hand on a live run (the teaching hook): said so, labelled, weakest on the Edith Creek crust,
-//    in the legend only where there is some;
-// 4. no console error or warning anywhere.
+// The main check: the GPU load test against checks/reference.json (written by bake.py), screenshots of each view and
+// load test, surface hoar placed by hand, and no console errors or warnings.
+//   node checks/check.mjs [out-dir] [url]
 
-import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync } from "node:fs";
-import { chromium } from "playwright";
-
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
+import { launch, serve } from "./browser.mjs";
 
 const here = new URL("..", import.meta.url).pathname;
 const [out = `${here}checks/out`, baseArg] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-let server = null;
-let base = baseArg;
-if (!base) {
-  server = spawn("python3", ["-m", "http.server", "5212", "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-  base = "http://127.0.0.1:5212/";
-  for (let i = 0; i < 50; i++) {
-    try {
-      if ((await fetch(base)).ok) break;
-    } catch {}
-    await new Promise((r) => setTimeout(r, 100));
-  }
-}
+const base = baseArg ?? (await serve(5212));
 
 const errors = [];
 let failed = false;
@@ -41,7 +16,7 @@ const fail = (msg) => {
   console.log("FAIL", msg);
   failed = true;
 };
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 
 async function open(query, viewport = { width: 1440, height: 900 }) {
   const mobile = viewport.width < 600;
@@ -153,9 +128,9 @@ for (const kind of ["weight", "skier"]) {
   await page.close();
 }
 
-// ---------------------------------------------------------------- 3. surface hoar placed by hand (my model grows none)
+// ---------------------------------------------------------------- 3. surface hoar placed by hand
 {
-  // the teaching hook: 5 mm crystals laid on the Edith Creek crust at 15 UTC on 6 December 2007, the live run on the 18th
+  // 5 mm crystals placed on the Edith Creek crust on 6 December 2007 at 15 UTC, seen on the 18th
   const liveMark = JSON.parse(readFileSync(`${here}public/data/live/edith.json`, "utf8")).mark_step; // the live run starts on 1 October
   const page = await open(`?cond=live-edith&hoar=5&hoar_at=2007-12-06T15:00&hour=${liveMark}&mode=2&play=0`);
   await page.waitForTimeout(1500);
@@ -184,7 +159,6 @@ for (const kind of ["weight", "skier"]) {
 }
 
 await browser.close();
-if (server) server.kill();
 if (errors.length) fail(`${errors.length} console errors or warnings`);
 console.log(failed ? "SOME CHECKS FAILED" : "all good");
 process.exit(failed ? 1 : 0);

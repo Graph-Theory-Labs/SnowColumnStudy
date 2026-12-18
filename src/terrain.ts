@@ -1,11 +1,9 @@
-// The land round each site, for the realistic view: the surfaces (terrain/bake_terrain.py stores them smaller and
-// cuts a 10 m square round each site) as textures of heights, each with a pyramid of maxima over its cells for the far
-// trace in scene.wgsl. The forest's crowns are added to the heights the trace sees, from the canopy cover and tree
-// height.
+// Terrain round each site: height textures from terrain/bake_terrain.py, each with a pyramid of maxima for the ray
+// trace in scene.wgsl. Tree crowns are added to the heights.
 //
-// The land comes in two parts (8 December 2026, for the page's loading). The first view needs only the case's own
-// square, the 10 m ground and the forest on it (about 0.3 MB); Mount Rainier at 20 m, the land beyond at 180 m and the
-// whole forest (3.6 MB) come after, and until then stand-ins hold their places and the far trace stops at the square.
+// The first view needs only the site's own 10 m square (about 0.3 MB). Mount Rainier at 20 m, the terrain beyond at
+// 180 m and the full forest (3.6 MB) load afterwards. Until then stand-ins are bound and the trace stops at the
+// square.
 
 import { loader, type PartKey } from "./loading";
 
@@ -48,19 +46,19 @@ async function fetchBytes(path: string, part: PartKey): Promise<Uint8Array> {
 
 let infoP: Promise<TerrainInfo> | null = null;
 
-/** The land's index (terrain.json), asked for once. */
+/** The terrain index (terrain.json), fetched once. */
 export function terrainInfo(): Promise<TerrainInfo> {
   return (infoP ??= loader.json<TerrainInfo>(BASE + "terrain.json", "cases"));
 }
 
-/** Start what the first view needs of the land downloading now: the ground and the forest of a case's square. */
+/** Start downloading the first view's terrain: the ground and forest round a site. */
 export function prefetchSite(id: string): Promise<unknown> {
   const ground = loader.prefetch(`${BASE}near-${id}.bin.gz`, "ground");
   const forest = terrainInfo().then((info) => loader.prefetch(BASE + info.near.sites[id].forest.file, "ground"));
   return Promise.all([ground, forest]);
 }
 
-/** Start Mount Rainier, the land beyond and the whole forest downloading now, for Terrain.loadMountain to take. */
+/** Start downloading Mount Rainier, the far terrain and the full forest, for Terrain.loadMountain. */
 export function prefetchMountain() {
   void terrainInfo().then((info) => {
     loader.prefetch(BASE + info.overview.file, "land");
@@ -69,9 +67,9 @@ export function prefetchMountain() {
   }, () => undefined);
 }
 
-/** Heights (m) from bake_terrain.py's planar coding: whole steps above `base`, each stored as its remainder against a
- * plane through its west, north and north-west neighbours, zigzagged (0, 1, 2, 3 for 0, -1, 1, -2) and split into
- * byte planes. */
+/** Decode heights (m) from bake_terrain.py's planar coding: steps above `base`, each stored as its difference from a
+ * plane through its west, north and north-west neighbours, zigzag-encoded (0, 1, 2, 3 for 0, -1, 1, -2) and split
+ * into byte planes. */
 export function decodePlanar(bytes: Uint8Array, nx: number, ny: number, g: { step: number; base: number; planes: number }): Float32Array {
   const n = nx * ny;
   if (bytes.length !== n * g.planes) throw new Error(`terrain: ${bytes.length} bytes, expected ${n * g.planes}`);
@@ -99,7 +97,8 @@ function smooth(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** The crowns' height above the ground (m) for a canopy cover (0 to 1) and a tree height (m); as scene.wgsl's forest. */
+/** Crown height above the ground (m) from canopy cover (0 to 1) and tree height (m). Same as the forest in
+ * scene.wgsl. */
 export function crown(cover: number, treeH: number): number {
   return treeH * 0.85 * smooth(0.15, 0.7, cover) * smooth(2, 9, treeH);
 }
@@ -110,9 +109,8 @@ interface Level {
   data: Float32Array;
 }
 
-/** Maxima over cells (cell i between texels i and i + 1), then over 2 x 2 blocks of those, `levels` levels in all. The
- * cells are padded (with heights far below any land) to a multiple of 2^(levels - 1) each way, so every level halves
- * the one below exactly, as WebGPU's own mip sizes do. */
+/** A max pyramid: maxima over cells (between texels i and i + 1), then over 2 x 2 blocks, `levels` in all. Padded
+ * with very low heights to a multiple of 2^(levels - 1) so each level halves exactly, as WebGPU's mip sizes do. */
 function maxPyramid(z: Float32Array, nx: number, ny: number, levels = 8): Level[] {
   const k = 1 << (levels - 1);
   const w0 = Math.ceil((nx - 1) / k) * k;
@@ -165,13 +163,12 @@ export interface NearTextures {
   ground: GPUTexture; // the 10 m ground
   surface: GPUTexture; // the ground and the crowns
   maxima: GPUTexture;
-  /** The ground and the crowns again, kept on the CPU (n by n, rows north to south), for the camera to stay above. */
+  /** CPU copy of the ground and crowns (n by n, rows north to south), to keep the camera above them. */
   heights: Float32Array;
   n: number;
 }
 
-/** The ground and the crowns (m above the sea) at a point of a near square, in its cells (cell i at q = i), bilinear
- * as the scene's shader reads it; NaN off the square. */
+/** Ground and crown height at a point of a near square (cell i at q = i), bilinear like the shader; NaN outside it. */
 export function nearHeightAt(near: NearTextures, qx: number, qy: number): number {
   const n = near.n;
   if (!(qx >= 0 && qy >= 0 && qx <= n - 1 && qy <= n - 1)) return NaN;
@@ -194,7 +191,7 @@ export class Terrain {
   far!: GPUTexture;
   farMax!: GPUTexture;
   land!: GPUTexture;
-  mountain = false; // Mount Rainier and the land beyond are in (until then stand-ins hold their places)
+  mountain = false; // the far terrain has loaded (until then, stand-ins)
   private cover!: Uint8Array;
   private treeH!: Uint8Array;
   private forestAll = false;
@@ -203,8 +200,7 @@ export class Terrain {
 
   constructor(private readonly device: GPUDevice) {}
 
-  /** The land's index, an empty forest, and stand-ins for the mountain and the land beyond: the far trace stops at the
-   * case's own square until loadMountain. */
+  /** Set up the terrain index, an empty forest, and stand-ins for the far terrain until loadMountain. */
   async load(): Promise<void> {
     this.info = await terrainInfo();
     const lc = this.info.landcover;
@@ -215,7 +211,7 @@ export class Terrain {
     this.overview = this.overviewMax = this.far = this.farMax = blank;
   }
 
-  /** The forest over a case's square, unless the whole forest is in already. */
+  /** The forest round a site, unless the full forest has loaded. */
   private async forestFor(id: string): Promise<void> {
     if (this.forestAll || this.forestIn.has(id)) return;
     const f = this.info.near.sites[id].forest;
@@ -239,8 +235,8 @@ export class Terrain {
     this.forestIn.add(id);
   }
 
-  /** Mount Rainier at 20 m (with the forest's crowns on it), the land beyond at 180 m and the whole forest, in place of
-   * the stand-ins (the renderer binds them anew when it sees `mountain`). */
+  /** Replace the stand-ins with Mount Rainier at 20 m, the far terrain at 180 m and the full forest. The renderer
+   * rebinds them when it sees `mountain`. */
   async loadMountain(): Promise<void> {
     const { overview: ov, far, landcover: lc } = this.info;
     const [ob, fb, lb] = await Promise.all([fetchBytes(ov.file, "land"), fetchBytes(far.file, "land"), fetchBytes(lc.file, "land")]);
@@ -265,7 +261,7 @@ export class Terrain {
     this.mountain = true;
   }
 
-  /** The canopy (cover 0..1, tree height m) at a point of the 10 m grid, bilinear on the overview's cells. */
+  /** Canopy cover (0 to 1) and tree height (m) at a point of the 10 m grid, bilinear. */
   canopy(col: number, row: number): [number, number] {
     const { nx, ny } = this.info.landcover;
     const x = col / 2 - 0.5;
@@ -310,7 +306,7 @@ export class Terrain {
         };
       })();
       this.near.set(id, p);
-      // a download that failed is asked for again next time, not kept as failed
+      // don't keep a failed download, so it's tried again next time
       p.catch(() => {
         if (this.near.get(id) === p) this.near.delete(id);
       });
@@ -319,8 +315,8 @@ export class Terrain {
   }
 }
 
-/** Trees to draw round a site, from the canopy map: [x, z, height, crown radius] for each, in the scene's axes (x across
- * the slope, z the way it faces), within `reach` m but clear of the pit, the nearest `cap` of them. */
+/** Trees to draw near a site, from the canopy map: [x, z, height, crown radius] in scene axes, within `reach` m and
+ * outside the pit, the nearest `cap` only. */
 export function plantTrees(terrain: Terrain, site: NearSite, facesDeg: number, reach: number, cap: number): Float32Array {
   const A = (facesDeg * Math.PI) / 180;
   const B = A - Math.PI / 2;

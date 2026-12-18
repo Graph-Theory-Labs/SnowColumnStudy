@@ -1,12 +1,10 @@
-// A drawing of a slab avalanche on a slope, for lesson 1: the slab slid off along its crown and flanks, the bed surface
-// bared behind it, the weak layer showing at the foot of the crown, and the person who set it off. Drawn, not modelled:
-// the block shows the layers; this shows the slope they lie on.
+// Lesson 1's drawing of a slab avalanche: crown, flanks, bed surface, weak layer, and the person who set it off.
 export function sketchSvg(): string {
   const W = 560;
   const H = 350;
   // the slope's snow surface, seen from below and to the front, in a little perspective
   const slope = "M150,34 L470,34 L548,330 L12,330 Z";
-  // where the slab was: crown across the top, flanks down the sides, its foot across the bottom
+  // the slab's outline: crown at the top, flanks down the sides, foot at the bottom
   const crownL: [number, number] = [214, 92];
   const crownR: [number, number] = [398, 92];
   const footL: [number, number] = [184, 246];

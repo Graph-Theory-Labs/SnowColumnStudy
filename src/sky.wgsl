@@ -1,21 +1,20 @@
-// The sky on the GPU: a single-scattering atmosphere (Rayleigh and Mie) worked out into a
-// small table of the sky's light by direction, and then the light the sun and the sky throw on the scene, scaled to
-// the record's own sunshine at the site: its beam on the slope says how much of the sun gets through the cloud, and
-// its shortwave less the beam says how bright the sky is. Units: the sun's light above the air is SUN_INTENSITY
-// (22), which stands for 1361 W/m2.
+// Sky and light on the GPU. A single-scattering atmosphere (Rayleigh and Mie) is computed into a small table, then
+// scaled to the sunshine in the weather record: the beam on the slope gives how much sun gets through the cloud, and
+// the rest of the shortwave gives the sky's brightness. Sunlight above the atmosphere is SUN_INTENSITY (22), standing
+// for 1361 W/m2.
 
 struct SkyIn {
   sun: vec4f,   // xyz: towards the sun (scene axes); w: the eye's height above the sea (m)
-  data: vec4f,  // x: the record's beam on the slope (W/m2); y: its shortwave on the slope (W/m2); z: cloud cover 0..1; w: cos of the sun's angle to the slope's normal
-  more: vec4f,  // x: the share of the sky the site sees; y: 1 when the record has the sun up; z: night light; w: exposure key
-  wet: vec4f,   // x: the falling snow's or rain's extinction (1/m); y: the depth it falls through under the cloud (m)
+  data: vec4f,  // x: the record's beam on the slope (W/m2); y: its total shortwave (W/m2); z: cloud cover, 0 to 1; w: cos of the angle between the sun and the slope's normal
+  more: vec4f,  // x: share of the sky the site sees; y: 1 when the sun is up; z: night light; w: exposure key
+  wet: vec4f,   // x: extinction by falling snow or rain (1/m); y: the depth it falls through under the cloud (m)
 }
 
 struct Light {
-  sun: vec4f,       // rgb: the sun's light on a surface facing it, after the cloud; w: the share that gets through
+  sun: vec4f,       // rgb: sunlight on a surface facing the sun, after cloud; w: the fraction that gets through
   sky: vec4f,       // rgb: the sky's light on a surface facing up; w: the exposure
   clearSun: vec4f,  // rgb: the sun's light in clear air; w: the sky's brightness against a clear sky's
-  fog: vec4f,       // rgb: the light of the overcast, the fog and the cloud's underside (radiance); w: 0 by day to 1 by night
+  fog: vec4f,       // rgb: light of the overcast, fog and cloud base (radiance); w: 0 by day to 1 by night
   wb: vec4f,        // the white balance the tone pass applies
 }
 
@@ -33,15 +32,15 @@ const BETA_M: f32 = 12e-6;
 const H_R: f32 = 8000.0;
 const H_M: f32 = 1200.0;
 const G: f32 = 0.76;
-// ozone absorbs (it doesn't scatter): mostly orange and green light, in a layer round 25 km (Bruneton's and Hillaire's
-// values). It is what keeps the twilight sky blue overhead.
+// ozone absorbs orange and green light in a layer around 25 km (values from Bruneton and Hillaire), which keeps the
+// twilight sky blue overhead
 const BETA_O = vec3f(0.650e-6, 1.881e-6, 0.085e-6);
 
 fn ozone(h: f32) -> f32 {
   return max(0.0, 1.0 - abs(h - 25000.0) / 15000.0);
 }
 const SUN_INTENSITY: f32 = 22.0;
-const MULTI: f32 = 1.8; // light scattered more than once brightens and blues the sky: a plain factor on the Rayleigh part
+const MULTI: f32 = 1.8; // multiple scattering, as a plain factor on the Rayleigh part
 const W_PER_UNIT: f32 = 1361.0 / 22.0;
 const LUT_W: u32 = 128u;
 const LUT_H: u32 = 64u;
@@ -112,7 +111,7 @@ fn scatter(d: vec3f, sun: vec3f, alt: f32) -> vec3f {
   return SUN_INTENSITY * (MULTI * sumR * BETA_R * pR + sumM * BETA_M * pM);
 }
 
-// the table: x the azimuth away from the sun (0 to pi), y the elevation (more rows near the horizon)
+// table axes: x the azimuth from the sun (0 to pi), y the elevation, with more rows near the horizon
 @compute @workgroup_size(8, 8)
 fn skyTable(@builtin(global_invocation_id) id: vec3u) {
   if (id.x >= LUT_W || id.y >= LUT_H) { return; }
@@ -132,7 +131,7 @@ fn lum(c: vec3f) -> f32 { return dot(c, vec3f(0.2126, 0.7152, 0.0722)); }
 
 var<workgroup> part: array<vec3f, 64>;
 
-// the sky's light on a surface facing up (one workgroup sums the table), the sun's, and both scaled to the record
+// sky and sun light on a surface facing up (one workgroup sums the table), scaled to the record
 @compute @workgroup_size(64)
 fn skyLight(@builtin(local_invocation_index) li: u32) {
   let y = li;
@@ -177,26 +176,25 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
     clearSun *= smoothstep(-0.01, 0.01, sun.y + 0.0045);
   }
   let cloud = clamp(S2.data.z, 0.0, 1.0);
-  // the share of the sun that gets through: the record's beam on the slope over the clear sky's. Where the sun is
-  // behind the slope the beam says nothing, and the cloud cover stands in.
+  // Share of the sun that gets through: the record's beam over the clear sky's. When the sun is behind the slope, use
+  // the cloud cover instead.
   let dniClear = lum(clearSun) * W_PER_UNIT;
   var share = 1.0 - pow(cloud, 1.6);
   if (S2.data.w > 0.08 && dniClear > 20.0) {
     share = clamp(S2.data.x / (S2.data.w * dniClear), 0.0, 1.0);
   }
   if (S2.more.y < 0.5) { share = 0.0; }
-  // falling snow or rain under the cloud takes the beam on its slant through it. The record's beam is the hour's
-  // shortwave split in two and doesn't know it is snowing: with a low sun it let through a share of a deep-red beam
-  // while the sky was overcast and grey, and the snow turned brown-orange (Edith Creek, 14 November 2007, 07:00).
-  // A sun a degree or two up crosses some thirty times the falling snow it would at noon; at noon this barely counts.
+  // Dim the beam by the snow or rain it crosses under the cloud. The record's beam ignores falling snow, so a low sun
+  // would otherwise turn the snow brown-orange under an overcast sky (Edith Creek, 14 November 2007, 07:00). It
+  // barely matters at noon.
   share *= exp(-S2.wet.x * S2.wet.y / max(sun.y, 0.01));
-  // the sky's brightness: the record's diffuse light (its shortwave less the beam, per sky the site sees) over the clear sky's
+  // sky brightness: the record's diffuse light over the clear sky's
   let svf = clamp(S2.more.x, 0.3, 1.0);
   let diffData = max(S2.data.y - S2.data.x, 0.0) / (svf + 0.25 * (1.0 - svf));
   let diffClear = lum(skyUp) * W_PER_UNIT;
   var scale = 1.0;
   if (S2.data.y < 0.0) {
-    // a daily step has the day's mean shortwave, not noon's: the cloud cover stands in
+    // daily steps have the day's mean shortwave, not noon's, so use the cloud cover
     scale = mix(1.0, 0.55, cloud);
   } else if (diffClear > 3.0 && S2.more.y > 0.5) {
     scale = clamp(diffData / diffClear, 0.12, 3.5);
@@ -204,20 +202,17 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
   // under cloud the sky's light turns grey
   var sky = skyUp * scale;
   sky = mix(sky, vec3f(lum(sky)) * vec3f(0.96, 0.99, 1.04), cloud);
-  // the night: a faint bluish light, as from the moon and stars, so the snow still reads
+  // night: a faint bluish light so the snow is still visible
   let night = 1.0 - smoothstep(-0.12, 0.02, sun.y);
   let nightLight = vec3f(0.62, 0.80, 1.35) * S2.more.z;
   sky += nightLight * night;
   let sunNow = clearSun * share;
-  // the exposure: as a camera set for the snow in the light there is, but held back at night so it stays night
-  // (between snow lying flat and snow facing the sun, so sunlit walls keep their texture). With the sun within a few
-  // degrees of the horizon it is set for snow facing the sun: its light is then many times the sky's (twelve at a
-  // clear sunrise), and the halfway setting put the sunlit snow in the tone curve's shoulder, where a bright orange
-  // turns yellow (Edith Creek, 20 November 2007, 07:00).
+  // Exposure, set for the snow but held back at night. With the sun near the horizon it is set for snow facing the
+  // sun, which is many times brighter than the sky; a halfway setting pushes bright orange into the tone curve's
+  // shoulder and turns it yellow (Edith Creek, 20 November 2007, 07:00).
   let facing = mix(1.0, mix(max(sun.y, 0.2), 1.0, 0.45), smoothstep(0.03, 0.3, sun.y));
-  // a camera's white balance: part of the way towards making the snow's light white, none of the way at night. Red
-  // and blue are set against green (a colour temperature), not each against the light's brightness: that raised the
-  // green of an orange sunrise and turned it yellow.
+  // White balance: part of the way towards white snow, none at night. Red and blue are set against green; setting
+  // each against luminance raised the green of an orange sunrise and turned it yellow.
   let illum = sunNow * facing + sky;
   var wb = vec3f(illum.g) / max(illum, vec3f(1e-6));
   wb = clamp(wb, vec3f(0.7), vec3f(1.45));
@@ -225,9 +220,8 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
   wb = mix(wb, vec3f(1.0), night);
   let snowLit = 0.9 / PI * (lum(sunNow) * facing + lum(sky));
   let floorLit = 0.9 / PI * lum(nightLight) * 7.0;
-  // and a strongly coloured light (a low sun's, after the white balance) is exposed down by how far its brightest
-  // channel stands over its brightness, so that channel stays out of the tone curve's shoulder, where it would
-  // flatten while the others rose and an orange turned yellow. Daylight's stands at 1.1 or less and is untouched.
+  // Expose strongly coloured light down by its brightest channel over its luminance, to keep that channel out of the
+  // tone curve's shoulder, where orange turns yellow. Daylight is unaffected.
   let seen = illum * wb;
   let tint = max(seen.r, max(seen.g, seen.b)) / max(lum(seen), 1e-6);
   let exposure = S2.more.w / max(snowLit, floorLit) * min(1.0, 1.25 / tint);

@@ -1,6 +1,5 @@
-// The sounds of the snow giving way, made on the spot with Web Audio (no recordings): the "whumpf" of a weak layer
-// collapsing under a slab, and the hiss of a crack running. Started only from a click (the load test's button), as
-// browsers ask. Off with ?sound=0.
+// Sounds made with Web Audio, no recordings: the whumpf of a collapsing weak layer and the hiss of a running crack.
+// Started from a click, as browsers require. Off with ?sound=0.
 
 let ctx: AudioContext | null = null;
 const off = new URLSearchParams(location.search).get("sound") === "0";
@@ -25,8 +24,7 @@ function brown(a: AudioContext, seconds: number): AudioBuffer {
   return b;
 }
 
-/** A whumpf: a weak layer collapsing under the slab over a wide area. Deeper and longer for a bigger collapse
- * (`size` 0 to 1), heard `delay` seconds from now. */
+/** A whumpf, `delay` seconds from now. Deeper and longer for a bigger collapse (`size` 0 to 1). */
 export function whumpf(size = 0.6, delay = 0) {
   const a = audio();
   if (!a) return;

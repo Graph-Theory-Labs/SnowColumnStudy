@@ -1,5 +1,4 @@
-// The course's look (?learn): dark glass cards over the block. Injected
-// once by course.ts, so the research page's own style sheet is left as it is.
+// The course's CSS, injected by course.ts.
 export const COURSE_CSS = `
 body.learn #title, body.learn #readout, body.learn #panel, body.learn #card { display: none !important; }
 #course { position: fixed; inset: 0; pointer-events: none; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: #e8eef5; }

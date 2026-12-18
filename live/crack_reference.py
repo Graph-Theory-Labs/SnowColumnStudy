@@ -1,9 +1,9 @@
-"""The crack rule (crack.py) on the CPU for the load test's layers at some hours of the Edith Creek case, as
-loadtest.wgsl rates them, into checks/crack_reference.json for checks/crack_check.mjs (GPU against CPU).
+"""Write checks/crack_reference.json: the crack rule (crack.py) on the CPU at some hours of the Edith Creek case, for
+checks/crack_check.mjs.
 
     python -I web/snowblock/live/crack_reference.py
 
-(from the avalanche study's root, in the study's Python environment, with numba)
+Run from the avalanche study's root (see "Rebuilding the data" in the README).
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ def main() -> int:
         while nl < L and (st[nl, 0] > 0 or st[nl, 5] > 0):
             nl += 1
         kind = [int(round(st[i, 5])) % 8 for i in range(nl)]
-        # the skis' sinking: 42.4 over the mean density of the top 0.3 m (vertically), at most 0.6 m
+        # ski penetration: 42.4 over the mean density of the top 0.3 m (vertical), at most 0.6 m
         mm = dd = 0.0
         for k in range(nl):
             if kind[k] == C.BASE or dd >= 0.3 * cos_s:

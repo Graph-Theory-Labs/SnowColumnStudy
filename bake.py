@@ -1,30 +1,18 @@
-"""Bake the snow model's own layers, step by step, for the snow block demo, and its report card.
+"""Bake the snow model's runs for the page, and its report card.
 
     python -I web/snowblock/bake.py
 
-(from the avalanche study's root, in the study's Python environment, with numba, matplotlib and pyproj). It runs the study's layered column (``sim/column.py``, through
-``sim/layers.trace``) exactly as ``sim/layer_cases.py`` sets up its three recorded cases, with the
-record's weather from its start in 2006. Nothing in the model is changed or re-implemented here.
+Run from the avalanche study's root (see "Rebuilding the data" in the README). The cases are set up as in
+``sim/layer_cases.py``:
 
-- ``edith``: a slope like the one that released at the top of Edith Creek Basin on 18 December 2007,
-  every hour from 1 November to 24 December 2007, in ten conditions: as it happened, one of the
-  model's settings changed (the ones ``sim/layer_sensitivity.py`` varies), or a slope nearby that
-  faces another way.
-- ``paradise``: a flat column at Paradise's snow station, once a day (08 UTC, when the station's day
-  starts) for each of the 19 winters, beside the station's measured snow depth and snow water.
-- ``crown``: the release area at the crown of the Ingraham Direct avalanche of 5 June 2010, every
-  hour from 20 May to 8 June 2010: as built, and with the changes ``layer_sensitivity.py`` tried
-  (twice or three times the snowfall, all of the transport model's wind-moved snow).
+- ``edith``: a slope like the one that released in Edith Creek Basin on 18 December 2007. Hourly, 1 November to 24
+  December 2007, in ten variants.
+- ``paradise``: flat ground at Paradise's snow station. Daily, for 19 winters, with the measured depth and water.
+- ``crown``: the crown of the Ingraham Direct avalanche of 5 June 2010. Hourly, 20 May to 8 June 2010, in four
+  variants.
 
-Writes ``public/data/manifest.json`` (the cases, and the report card gathered from the study's own
-result files in ``out/sim``) and one ``<id>.bin.gz`` per condition: for every step, the model's
-diagnostics, the weather and the measurements, then the layer stack from the snow surface down to
-the first base layer (thickness, ice, water, temperature, age, kind).
-
-It also writes ``checks/reference.json``: at chosen hours on the sloped cases, the model's lowest
-natural and skier indices as it recorded them, and the loads that bring the weakest layer to an
-index of 1, worked out with the model's own strength law (``column.shear_strength``). The browser's
-load test must give the same numbers.
+Writes ``public/data/manifest.json``, one ``<id>.bin.gz`` per variant (diagnostics, weather, measurements and
+layers for every step), and ``checks/reference.json``, which the browser's load test is checked against.
 """
 
 from __future__ import annotations
@@ -105,7 +93,7 @@ def stack_top_down(sn: dict, h: int) -> list[tuple]:
 
 
 def rated(rows: list[tuple], P: np.ndarray, sin_s: float, cos_s: float, skf: float):
-    """Section 9 of ``column.step`` on a stack given top down: the layers the model rates, and each one's numbers."""
+    """Section 9 of ``column.step`` on a stack given from the top down: which layers are rated, and their numbers."""
     n = len(rows)
     skier = P[C.PARAMS["skier_load"][0]]
     pen = 0.0
@@ -151,7 +139,7 @@ def rated(rows: list[tuple], P: np.ndarray, sin_s: float, cos_s: float, skf: flo
 
 
 def strength_stress(rec: dict, extra: float, P, sin_s: float, cos_s: float) -> tuple[float, float]:
-    """A rated layer's strength and shear stress (Pa) with ``extra`` kg per m2 of slope on top (see the README)."""
+    """A rated layer's strength and shear stress (Pa) with ``extra`` kg/m2 on top."""
     load = rec["load"] + extra
     tau = load * C.GRAV * sin_s
     s = C.shear_strength(rec["rho"], rec["kind"], rec["age"], rec["theta"], load * C.GRAV * cos_s, load * C.GRAV / cos_s / 1000.0, P,
@@ -159,7 +147,7 @@ def strength_stress(rec: dict, extra: float, P, sin_s: float, cos_s: float) -> t
     return s, tau
 
 
-# the extra weights tried before the bisection, kg per m2 of slope: 0 and 64 steps from 1 to 4,096, evenly in the logarithm
+# extra weights tried before bisecting: 0, then 64 log-spaced steps from 1 to 4,096 kg/m2
 WEIGHTS = [0.0] + [float(2.0 ** (12.0 * k / 63.0)) for k in range(64)]
 
 
@@ -222,7 +210,7 @@ class Baker:
         return f
 
     def daily(self, tr: dict, hours: np.ndarray, stacks: list[list[tuple]]) -> np.ndarray:
-        """Per-step fields for daily steps at the given model hours (08 UTC): the model's state at the hour, the day's weather after it."""
+        """Daily fields at the given model hours (08 UTC): the model's state, and the following day's weather."""
         o, m = tr["out"], tr["met"]
         sh = self.sh
         f = np.full((len(hours), len(STEP_FIELDS)), np.nan, np.float32)
@@ -403,13 +391,13 @@ def main() -> int:
 
 
 def report_card(cases: list[dict]) -> dict:
-    """The snow model's checks, from the study's own result files (out/sim) and sim/README.md."""
+    """The report card: the model's checks, from the study's result files."""
     col = json.loads((SIM / "check-column.json").read_text())
     par = json.loads((SIM / "layers-paradise-lw.json").read_text())
     stk = json.loads((SIM / "stake-check-lw.json").read_text())
     crn = json.loads((SIM / "layers-crown-2010-lw.json").read_text())
     ed = json.loads((SIM / "layers-edith-2007-lw.json").read_text())
-    # surface hoar, a rule left off in my model (sim/README.md, "Surface hoar, behind a switch"): its check, and the Edith Creek crust
+    # surface hoar, which is off by default in the model
     hc = json.loads((SIM / "check-column-hoar3.json").read_text())["surface hoar"]
     he = json.loads((SIM / "hoar2-edith-2007.json").read_text())["released"]
     crust_hoar = max(e["most_kg_m2"] for e in he["hoar_on_the_surface"] if "2007-12-06" <= e["start"][:10] <= "2007-12-08")
@@ -461,9 +449,7 @@ def report_card(cases: list[dict]) -> dict:
             hints.append(f"{label}: nothing released")
     measured[8]["model"] = (f"natural index {crn['released_at_the_hour']['natural_index']:.2f} at the hour, weakest {100 * crn['released_at_the_hour']['slab_m']:.0f} cm down; "
                             f"no layer a skier could set off. With {'; with '.join(hints)}")
-    return {"sources": "out/sim/check-column.json, layers-paradise-lw.json, stake-check-lw.json, layers-edith-2007-lw.json, layers-crown-2010-lw.json; "
-                       "the avalanche-record ranks from sim/README.md, 'The longwave pairing fixed'; surface hoar from check-column-hoar3.json and hoar2-edith-2007.json",
-            "exact": exact, "measured": measured}
+    return {"exact": exact, "measured": measured}
 
 
 if __name__ == "__main__":

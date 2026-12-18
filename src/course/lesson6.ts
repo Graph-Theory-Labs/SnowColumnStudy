@@ -1,9 +1,4 @@
-// Lesson 6, steepness: the steeper the slope, the harder the slab pulls downhill, and the less weight breaks it. The
-// block is lesson 5's: lesson 4's winter ("Buried facets") the day after its storms. The learner guesses the slope's
-// angle, says whether a steeper slope takes more weight or less to break the snow, then tilts the same layers from flat
-// to 55° and reads at each angle the least weight on top that breaks them: the load test on the GPU with the slope set
-// to that angle (the layers as they are; only the pull on them changes). Every number in the words is read from the
-// block; every fact is on the claims sheet (course/claims.md).
+// Lesson 6: steepness. The load test on lesson 5's layers, with the slope set from flat to 55°.
 import type { Lesson, LessonCtx } from "./course";
 import { hoursOf } from "./lesson4";
 import { ask, cm, field, fmt, nav, remember, startNav } from "./ui";
@@ -61,7 +56,7 @@ function slopeSvg(deg: number): string {
     <text x="${x0 + r + 6}" y="${y0 - 6}" font-size="12" font-weight="700" fill="#ffd27a">${deg}°</text></svg>`;
 }
 
-/** The weight that breaks the snow at each angle, as bars; the 30° to 50° band shaded; the chosen angle outlined. */
+/** Breaking weight at each angle, as bars, with 30° to 50° shaded. */
 function chart(rs: AtAngle[], pick: number, own: number): string {
   const W = 352;
   const H = 150;
@@ -76,7 +71,7 @@ function chart(rs: AtAngle[], pick: number, own: number): string {
   const i50 = rs.findIndex((r) => r.angle > 50);
   let s = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="The weight on top that breaks the snow, by slope angle" style="display:block;max-width:100%">`;
   if (i30 >= 0) s += `<rect x="${x0 + i30 * bw}" y="${y0}" width="${((i50 < 0 ? n : i50) - i30) * bw}" height="${y1 - y0}" fill="rgba(255,210,122,.08)"/><text x="${x0 + i30 * bw + 4}" y="${y0 + 11}" font-size="10" fill="#ffd27a">most slab avalanches start here</text>`;
-  // the scale: every 100 kg/m², or on US units every 20 lb/ft² (the chart's top, 400 kg/m², is 82 lb/ft²)
+  // scale: every 100 kg/m², or every 20 lb/ft² (400 kg/m², the top, is 82 lb/ft²)
   const us = isUS();
   const ticks = us ? [0, 20, 40, 60, 80].map((v) => [v / PSF_PER_KGM2, v]) : [0, 100, 200, 300, 400].map((v) => [v, v]);
   for (const [kg, v] of ticks) s += `<line x1="${x0}" x2="${x1}" y1="${Y(kg)}" y2="${Y(kg)}" stroke="rgba(255,255,255,.06)"/><text x="${x0 - 5}" y="${Y(kg) + 3.5}" font-size="10" fill="#8a9cb0" text-anchor="end">${v}</text>`;

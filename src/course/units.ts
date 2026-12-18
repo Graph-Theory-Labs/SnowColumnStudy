@@ -1,9 +1,6 @@
-// The course's units: metric, or US units (inches, feet, pounds, °F, mph). Every quantity goes into the page as a span
-// holding both versions, so switching rewrites the words in place (applyUnits) without redrawing a step or losing the
-// learner's place; the few drawings with a scale (the diagram's depth axis, lesson 6's chart) are redrawn. The choice is
-// kept in this browser. A browser set to US English starts on US units, any other on metric; ?units=us or
-// ?units=metric sets it for one visit (the checks use it). Crystal sizes stay in millimetres either way, as US
-// avalanche forecasts and courses give them.
+// Metric or US units. Each quantity is a span holding both versions, so switching rewrites the text in place
+// (applyUnits); only drawings with a scale are redrawn. The choice is saved. Browsers set to US English start in US
+// units. ?units=us or ?units=metric sets it for one visit. Crystal sizes stay in millimetres, as in US forecasts.
 export type Units = "metric" | "us";
 
 const KEY = "snowcourse.units";
@@ -65,7 +62,7 @@ export const PSF_PER_KGM2 = 0.204816; // lb/ft² per kg/m²
 export const PLF_PER_NM = 0.0685218; // lbf/ft per N/m
 export const PCF_PER_KGM3 = 0.0624280; // lb/ft³ per kg/m³
 
-/** A length of snow, given in cm: "13 cm" / "5 in" (tenths of an inch under 4). */
+/** Snow length from cm: "13 cm" / "5 in" (tenths of an inch under 4). */
 export const cmq = (cm: number) => both(`${nf(Math.round(cm))} cm`, `${tenth(cm * IN_PER_CM, 3.95)} in`);
 /** The same, given in metres. */
 export const lenM = (m: number) => cmq(m * 100);

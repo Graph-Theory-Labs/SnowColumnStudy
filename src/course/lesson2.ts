@@ -1,8 +1,5 @@
-// Lesson 2, a winter, storm by storm: each storm leaves a layer, and new snow settles and bonds over days. The block is
-// the made-up winter "Storm by storm" (live/bake_made.py): three storms in light wind with quiet, mild days between,
-// from bare ground, run live. The learner says whether a storm's layer will be thicker or thinner a week on, brings
-// the storms in one at a time, then runs the winter on and drags back and forth through it. Every number in the words
-// is read from the block: a storm's layer is the snow laid down in that storm's hours (its age tells when).
+// Lesson 2: a winter, storm by storm. Three storms with quiet days between ("storms"). The learner guesses how a
+// storm's layer changes in a week, then watches it settle. Each storm's layers are found by their age.
 import { finishNav } from "./finish";
 import type { Lesson, LessonCtx, MadePart } from "./course";
 import type { CourseLayer, Part } from "./diagram";
@@ -37,7 +34,7 @@ function stormsOf(ctx: LessonCtx): Storm[] {
   return (m?.parts ?? []).filter((p) => p.kind === "storm").map((part, i) => ({ n: i + 1, part }));
 }
 
-/** The snow a storm laid down, as it lies at hour h: the layers born in the storm's hours. */
+/** The layers laid down during a storm, as they are at hour h. */
 function measure(layers: CourseLayer[], h: number, s: Storm): Measure | null {
   let dz = 0, ice = 0, top = Infinity, bottom = -Infinity, facets = false;
   for (const l of layers) {
@@ -54,7 +51,7 @@ function measure(layers: CourseLayer[], h: number, s: Storm): Measure | null {
   return dz > 0.003 ? { cm: dz * 100, rho: ice / dz, top, bottom, facets } : null;
 }
 
-/** The storms on the block now: marked on its edge, bracketed in the diagram, the newest outlined. */
+/** Mark the storms on the block and diagram, with the newest outlined. */
 function showStorms(ctx: LessonCtx, storms: Storm[], landed: number, on: number) {
   const h = Math.floor(ctx.engine.hour());
   const L = ctx.engine.layers(h);

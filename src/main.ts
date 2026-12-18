@@ -1,7 +1,5 @@
-// Snow Column Demonstration: the study's layered snow model (sim/column.py), baked step by step by bake.py, drawn as a block of
-// snow on the slope it was run for, with what the model was checked against. The load test rates every layer with
-// the model's own strength law on the GPU (loadtest.wgsl) and finds the weight, or the skier's line load, at which the
-// first layer gives. The report card lists the model's checks, hits and misses alike, from the study's own results.
+// The page: cases, playback, camera, readout, chart and report card. Runs come baked from bake.py or live from the
+// GPU (live.ts). loadtest.wgsl finds the load at which a layer fails.
 
 import { type CourseEngine, type CourseLayer, type CoursePose, startCourse } from "./course/course";
 import { crackHiss, whumpf } from "./sound";
@@ -18,19 +16,19 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 const params = new URLSearchParams(location.search);
 const DEG = Math.PI / 180;
 const FIXED_TIME = params.has("time") ? Number(params.get("time")) : null; // the scene's clock held still (checks)
-const BLEND = params.get("blend") !== "0"; // ?blend=0: the record plays step by step, as before 12 December 2026 (checks)
+const BLEND = params.get("blend") !== "0"; // ?blend=0: step through the record without blending (for the checks)
 const T_LOAD = 2.4; // seconds for the load to grow to the one that breaks the block
-/** The seconds the test takes to load, the course's choice (courseEngine.test), else T_LOAD. */
+/** Seconds the load takes to grow: the course's choice (courseEngine.test), else T_LOAD. */
 let tLoad = T_LOAD;
 const T_SLIDE = 3.2; // seconds the slab is shown sliding off
-const T_CRACK = 0.9; // seconds the crack is shown running (it runs at tens of metres a second: slowed down to be seen)
-const CRACK_SHOWN_M = 6; // m the crack is drawn running out to, through the pit's walls
-const REMOTE_M = 15; // m below the block, on flatter ground, where the person stands for a crack set off from below
-const CROWN_M = 3.5; // m uphill of the pit's back wall where a released slab breaks away (its crown), as drawn
-const SLAB_HALF = 5; // m: half the width of the slab a spreading crack releases round the pit, as drawn
+const T_CRACK = 0.9; // seconds the crack is shown running (slowed down; a real one runs at tens of metres a second)
+const CRACK_SHOWN_M = 6; // m the crack is drawn running out to
+const REMOTE_M = 15; // m below the block, on flatter ground, where the person stands for a remote trigger
+const CROWN_M = 3.5; // m uphill of the pit's back wall to the crown of a released slab
+const SLAB_HALF = 5; // m: half the width of a released slab
 const SLOPE_RUN = 1.3; // m the released slab is shown running down the slope before the view holds
-const SLOPE_VIEW = { yaw: 35, pitch: 24, dist: 10 }; // the camera, from the side and a way off, to show a slab released round the pit
-const SLOPE_HOLD = 1.5; // s the camera stays on the released slab before it comes back to the block, to read what gave
+const SLOPE_VIEW = { yaw: 35, pitch: 24, dist: 10 }; // camera view that shows a released slab
+const SLOPE_HOLD = 1.5; // s the camera stays on a released slab before returning to the block
 const MAX_WEIGHT = 4096; // kg/m2: the most the load test tries
 const VERDICT_CLASS: Record<string, string> = {
   pass: "good", close: "good", hit: "good", fitted: "plain", "mean only": "warn", "too slow": "warn", "too little": "warn", "too often": "warn",
@@ -46,11 +44,11 @@ interface Test {
   collapse: number; // m the slab drops when the layer collapses
   crackFrom: number; // m along the slope from the block's centre where the crack starts (+ downhill)
   localReach: number; // m a crack that doesn't spread runs, round where the person stands
-  slope: boolean; // the crack releases the slab round the pit, not the block's alone (a person's crack that spreads on a slope)
+  slope: boolean; // the crack releases the slab round the pit, not only the block's
   t0: number;
   target: number;
   layer: number;
-  failDepth: number; // m below the surface: the bottom of the layer that gave
+  failDepth: number; // m below the surface: the bottom of the failed layer
   text: string;
 }
 interface Slab {
@@ -74,7 +72,7 @@ let pendingKey = "";
 let test: Test | null = null;
 let slab: Slab | null = null;
 let lastNow = 0;
-let rimLift = NaN; // degrees the eye is raised over the pit's rim to see the whole block (NaN: to be found afresh)
+let rimLift = NaN; // degrees the eye is raised to see the block over the pit's rim (NaN: recompute)
 let frameHv = NaN; // the block's height (vertical, m) the camera frames it by (NaN: the block's own, afresh)
 let hover = -1; // the layer under the pointer
 let hoverBand: Band | null = null; // what is outlined on the block: the layer under the pointer, or a label's run
@@ -86,12 +84,12 @@ let dragging = false;
 let labels: Labels;
 let showLabels = params.get("labels") !== "0";
 let lastLabelKey = "";
-let mountainError = ""; // why Mount Rainier and the land round it didn't come, if they didn't
-// the page's own panels where they last were (kept by a ResizeObserver, so the frame reads them without forcing a layout)
+let mountainError = ""; // why the far terrain failed to load, if it did
+// panel positions, kept by a ResizeObserver so the frame can read them without forcing a layout
 type BoxId = "title" | "readout" | "panel" | "card";
 const ui: Record<BoxId, DOMRect | null> = { title: null, readout: null, panel: null, card: null };
 let uiSeen = 0;
-let viewShift = NaN; // how far up the block's middle is drawn (in clip space), eased to the middle of the free screen
+let viewShift = NaN; // height of the block's middle in clip space, eased towards the middle of the free screen
 let labelMs = 0; // the labels' update time, smoothed (checks/labels.mjs)
 let frames = 0;
 let gpu: GPUDevice;
@@ -102,24 +100,20 @@ let drawn = 0;
 let skipped = 0;
 let resultsSeen = 0; // load-test results that have come back, so a new one is drawn
 let fpsBox: HTMLElement | null = null;
-let aimEase = 0; // 0 to 1: how far the camera's aim has moved towards a load test's resting slab
-let slopeEase = 0; // 0 to 1: how far the camera has drawn back and up the slope to show a slab released round the pit
-let switchGen = 0; // the latest case switch asked for: a switch overtaken by a later one drops its result
-let testAsk = 0; // bumped when a load test starts or is reset: a test's result applies only if nothing changed meanwhile
-let lostInfo: GPUDeviceLostInfo | null = null; // the graphics card, once lost: everything stops and the page says so
-const logged = new Set<string>(); // errors logged already: one that repeats (every frame, say) is logged once
-// the pit round the block, sized from the deepest block of the run: half its width across the slope, how far its uphill
-// wall stands behind the block's centre, how far downhill its floor runs before the ramp, and the ramp's length
+let aimEase = 0; // 0 to 1: how far the camera's aim has moved towards the slab's resting place
+let slopeEase = 0; // 0 to 1: how far the camera has drawn back to show a released slab
+let switchGen = 0; // the latest case switch; an older one drops its result
+let testAsk = 0; // bumped when a load test starts or resets, so a stale result is dropped
+let lostInfo: GPUDeviceLostInfo | null = null; // set once the GPU is lost: everything stops
+const logged = new Set<string>(); // errors already logged, so repeats are skipped
+// pit size, from the run's deepest block: half-width, distance to the uphill wall, floor length downhill, ramp length
 let pitHalf = 1.5;
 const PIT_BACK = 1.15;
 let pitFront = 2;
 let rampLen = 3;
 const cam = { yaw: Number(params.get("yaw") ?? 18), pitch: Number(params.get("pitch") ?? 6), dist: Number(params.get("dist") ?? 3.6) };
-// the course (src/course), which the page opens on: a lesson player drives the page through CourseEngine, with its own
-// cards in place of the research page's panels. It frames the block in what its cards leave free, outlines the parts a
-// lesson names, and reads the camera's pose to point at depths on the block. The research page, the snow lab, opens
-// with ?lab, or with any of its own settings in the address (hereUrl writes them, so its links, reloads and checks come
-// back to it); ?learn opens the course whatever else is there.
+// The page opens on the course unless the address has ?lab or any of the snow lab's own parameters. ?learn forces the
+// course. The course (src/course) drives the page through CourseEngine.
 const LAB_KEYS = ["lab", "cond", "hour", "mode", "yaw", "pitch", "dist", "play", "test", "card", "labels", "air", "snowfall", "facets", "pack", "calm", "drift", "winter", "made", "hoar", "hoar_at", "aspect", "wind", "grow", "check", "panel"];
 const learn = params.has("learn") || !LAB_KEYS.some((k) => params.has(k));
 let courseInset: { l: number; r: number; t: number; b: number } | null = null;
@@ -149,14 +143,12 @@ function daily() {
   return run.cond.step_h >= 24;
 }
 
-/** The speed a case opens at, in hours of the record a second: half a day a second, or a week a second for a
- * record kept by the day. */
+/** Playback speed when a case opens, in record hours a second: half a day, or a week for daily runs. */
 function openingSpeed() {
   return daily() ? 168 : 12;
 }
 
-/** Log an error, once: one that repeats every frame would flood the console. Quiet once the graphics card is lost
- * (every GPU call fails then, and the page has said so). */
+/** Log each error once, so one that repeats every frame doesn't flood the console. Silent after the GPU is lost. */
 function logOnce(what: string, e: unknown) {
   if (lostInfo) return;
   const text = e instanceof Error ? (e.stack ?? `${e.name}: ${e.message}`) : String(e);
@@ -175,7 +167,7 @@ function slopeFrame(c: Condition) {
   return { D, N };
 }
 
-/** East, north and up (the weather's axes) to the scene's: x across the slope, y up, z the way the slope faces. */
+/** East, north, up to scene axes: x across the slope, y up, z the way the slope faces. */
 function toScene(c: Condition, e: number, n: number, u: number): V3 {
   const A = c.site.faces_deg * DEG;
   const B = A - Math.PI / 2;
@@ -200,7 +192,7 @@ function fillConditions() {
   const g = document.createElement("optgroup");
   g.label = "Run live on your graphics card";
   for (const [k, name] of Object.entries(LIVE_NAMES)) {
-    if (k === "made") continue; // the course's, not the research page's
+    if (k === "made") continue; // used by the course, not the snow lab
     const o = document.createElement("option");
     o.value = `live-${k}`;
     o.textContent = name;
@@ -215,7 +207,7 @@ function shownId(): string {
   return run.kase.id.startsWith("live-") ? run.kase.id : run.cond.id;
 }
 
-/** A switch whose files didn't come: the menu goes back to the case on the screen, and the panel says what failed. */
+/** A switch failed: put the menu back to the case on screen and say why. */
 function switchFailed(e: unknown) {
   if (lostInfo) return;
   const msg = e instanceof Error ? e.message : String(e);
@@ -224,7 +216,7 @@ function switchFailed(e: unknown) {
   $("result").textContent = `That case didn't load (${msg}).`;
 }
 
-/** Where a condition opens: a little before the reported hour for a case with a report, 1 November for a winter. */
+/** Opening step: shortly before the reported hour, or 1 November for a winter. */
 function openingStep(c: Condition): number {
   if (c.mark_step >= 0) return Math.max(0, c.mark_step - (c.step_h >= 24 ? 7 : 30));
   if (c.measured) return 31;
@@ -237,10 +229,8 @@ function sameMoment(prev: Run, s: number, next: Condition): number {
   return Math.round((t - Date.parse(next.start_utc + ":00Z")) / (next.step_h * 3600e3));
 }
 
-/** Switch to a baked condition. Its run and its site's land come first, while the view stays on the case before, and
- * then all of it is put on the screen at once (useRun). Resolves false when a later switch overtook this one (its
- * result is dropped: the menu, and arrow keys in it, can ask for several before the first has come); rejects when its
- * files didn't come. */
+/** Switch to a baked case. The old view stays up until the new run and its terrain have loaded, then both change
+ * together (useRun). Resolves false if a later switch overtook this one; rejects if a file fails to load. */
 async function setCondition(id: string, at?: number): Promise<boolean> {
   if (id.startsWith("live-")) {
     const which = id.slice(5) as LiveCase;
@@ -262,7 +252,7 @@ async function setCondition(id: string, at?: number): Promise<boolean> {
     throw e;
   }
   if (gen !== switchGen || lostInfo) return false;
-  // the moment on the screen now, in the new run (the same place's other runs), or where the case opens
+  // keep the same moment if the new run is at the same place, else use the case's opening step
   const prevCase = run?.kase.id;
   if (at === undefined && run && family(run.kase) === family(found.kase) && prevCase !== found.kase.id) at = sameMoment(run, step, found.cond);
   if (at === undefined) at = prevCase !== found.kase.id ? openingStep(found.cond) : step;
@@ -276,9 +266,8 @@ async function setCondition(id: string, at?: number): Promise<boolean> {
   return true;
 }
 
-/** Put a run on the screen with its site's land, at a step inside it, all at once. Frames are drawn while a switch
- * waits for its files, and none may see the new run at the old one's step (past its end, where its numbers are
- * undefined) or with the other site's land. Also sizes the pit wide enough to see the run's deepest block from inside. */
+/** Show a run with its terrain, at a step inside it, all at once, so no frame mixes the old step or terrain with the
+ * new run. Also sizes the pit for the run's deepest block. */
 function useRun(next: Run, near: NearTextures, at: number) {
   run = next;
   tester.setRun(run);
@@ -306,8 +295,7 @@ function useRun(next: Run, near: NearTextures, at: number) {
 
 // ---------------------------------------------------------------- between two steps
 
-/** The block as drawn: a step's own layers, or, while the record plays from one step to the next, that step's layers at
- * the thicknesses they have that far on, under the snow coming in (between). */
+/** The block as drawn: a step's layers, or an in-between state while the record plays. */
 interface Drawn {
   s: number; // the step whose layers they are: the load test's, the labels' and the readout's
   slot: number; // where the renderer reads them in the layers buffer: the step, or Tester.between
@@ -316,9 +304,9 @@ interface Drawn {
   base: number; // the base layer's thickness: the pit's floor (m)
   above: number; // snow coming in, drawn over the step's own top layer (m)
   over: number; // the layers it is drawn as, over the step's own
-  dz: Float32Array | null; // the step's own layers' thickness as drawn, by their place from the surface (null: as they are)
+  dz: Float32Array | null; // drawn thickness of the step's own layers, from the surface down (null: unchanged)
   aboveCodes: number[]; // the kind-and-cause codes of the snow coming in, from the surface down
-  aboveDz: number[]; // and its layers' thickness as drawn (m)
+  aboveDz: number[]; // and those layers' drawn thickness (m)
 }
 
 let drawnBlock: Drawn = { s: 0, slot: 0, nl: 0, H: 0, base: 0, above: 0, over: 0, dz: null, aboveCodes: [], aboveDz: [] };
@@ -327,22 +315,18 @@ let betweenDz = new Float32Array(0);
 let betweenLayers = new Float32Array(0);
 let iceB = new Float64Array(0);
 let highB = new Float64Array(0);
-let betweenFor: { run: Run; s: number; f: number } | null = null; // what drawnBlock was last worked out for
-/** A layer's ice, in kg/m², at the least, so that one with none still has a place in the ice under the layers. */
+let betweenFor: { run: Run; s: number; f: number } | null = null; // the inputs drawnBlock was last computed for
+/** Minimum ice per layer (kg/m²), so an empty layer still has a place in the stack. */
 const ICE_FLOOR = 1e-3;
 
 function ownStep(s: number): Drawn {
   return { s, slot: s, nl: run.count(s), H: run.height(s), base: run.base(s), above: 0, over: 0, dz: null, aboveCodes: [], aboveDz: [] };
 }
 
-/** The block a share f of the way from step s to the next. The record doesn't say what the snow did between its steps (a
- * daily one keeps each day's end), so as it plays the one step is drawn turning into the next rather than jumping to it.
- * Each of step s's layers keeps its place in the stack, its kind and its ice, and is followed by the ice under it: snow
- * keeps its ice as it settles, so the ice under a layer's top and under its bottom say where those are in the next step
- * too, and they move there in a straight line (the layer thinning, so growing denser, as it settles). The next step's
- * snow above all of step s's ice (snow that fell or drifted in) grows in on top from nothing, as the next step's own top
- * layers; snow that melted or blew away from the top thins to nothing. Where layers merge, or one changes its kind, the
- * next step shows it when it comes. */
+/** The block a fraction f of the way from step s to the next, so playback doesn't jump. Settling snow keeps its ice,
+ * so the ice below a layer boundary says where that boundary sits in the next step, and it moves there in a straight
+ * line. New snow grows in on top; lost snow thins to nothing. Merged layers and changes of kind appear at the next
+ * step. */
 function between(s: number, f: number): Drawn {
   const lmax = manifest.layers_max;
   const L = run.layers;
@@ -357,8 +341,7 @@ function between(s: number, f: number): Drawn {
   }
   const oA = s * lmax * 6;
   const oB = (s + 1) * lmax * 6;
-  // the next step's snow from the bottom up (its base layer apart): the ice under each of its boundaries, and their
-  // heights over the base
+  // the next step's layers from the bottom up (without the base): ice below each boundary, and its height
   iceB[0] = 0;
   highB[0] = 0;
   for (let j = 0; j < nB - 1; j++) {
@@ -368,8 +351,7 @@ function between(s: number, f: number): Drawn {
   }
   const allB = iceB[nB - 1];
   const snowB = highB[nB - 1];
-  // where the snow with ice m under it is in the next step (asked for in rising m): within a layer, in proportion to its
-  // ice; over all of the next step's ice, at its top
+  // height in the next step of the boundary with ice m below it (called with rising m)
   let jb = 0;
   const heightB = (m: number) => {
     if (m >= allB) return snowB;
@@ -377,7 +359,7 @@ function between(s: number, f: number): Drawn {
     const dm = iceB[jb + 1] - iceB[jb];
     return highB[jb] + (dm > 0 ? ((m - iceB[jb]) / dm) * (highB[jb + 1] - highB[jb]) : 0);
   };
-  // step s's own snow layers, from the bottom up, each top moved that far towards where its ice is in the next step
+  // step s's layers from the bottom up, each top moved towards its height in the next step
   const dz = betweenDz;
   let ice = 0;
   let high = 0;
@@ -392,12 +374,12 @@ function between(s: number, f: number): Drawn {
   }
   const base = run.base(s) + (run.base(s + 1) - run.base(s)) * f;
   dz[nA - 1] = base;
-  // the next step's snow over all of step s's ice: its top layers, or the part of one over it, growing in
+  // the next step's snow above all of step s's ice, growing in
   const out = betweenLayers;
   let over = 0;
   let above = 0;
   const stepH = run.cond.step_h;
-  // (with no room left for another layer, the snow still to come goes onto step s's own top layer)
+  // (no room for another layer: the rest goes onto step s's top layer)
   let spareDz = 0;
   let spareIce = 0;
   let spareLiq = 0;
@@ -419,7 +401,7 @@ function between(s: number, f: number): Drawn {
     out[k + 1] = L[o + 1] * share * f;
     out[k + 2] = L[o + 2] * share * f;
     out[k + 3] = L[o + 3];
-    out[k + 4] = L[o + 4] - stepH; // its age counted to step s's hour (the shader draws its tone from when it was laid)
+    out[k + 4] = L[o + 4] - stepH; // age at step s's hour (the shader picks its tone from when it was laid)
     out[k + 5] = L[o + 5];
     above += out[k];
     over++;
@@ -454,12 +436,12 @@ function between(s: number, f: number): Drawn {
   return { s, slot: tester.between, nl: over + nA, H, base, above, over, dz, aboveCodes, aboveDz };
 }
 
-/** A layer of step s's as drawn: its thickness this frame (between). */
+/** Drawn thickness of one of step s's layers this frame (between). */
 function drawnDz(s: number, i: number): number {
   return drawnBlock.s === s && drawnBlock.dz ? drawnBlock.dz[i] : run.layer(s, i).dz;
 }
 
-/** The snow over the base (m, normal to the slope), and the kind of the layer at its surface (-1 when there is none). */
+/** Snow depth above the base (m, normal to the slope) and the surface layer's kind (-1: none). */
 function snowAt(s: number): { depth: number; top: number } {
   let depth = 0;
   for (let i = 0; i < run.count(s); i++) {
@@ -512,15 +494,15 @@ function runWords(s: number, b: Band): string {
 
 /** The layer at index i of step s as a band of the block. */
 function layerBand(s: number, i: number): Band {
-  // (where it is drawn: between two steps, under the snow coming in)
+  // (at its drawn position)
   let top = drawnBlock.s === s ? drawnBlock.above : 0;
   for (let k = 0; k < i; k++) top += drawnDz(s, k);
   const L = run.layer(s, i);
   return { top, bottom: top + drawnDz(s, i), i0: i, i1: i, kind: L.kind, cause: L.cause };
 }
 
-/** The load test's ratings of step s's layers: this step's, or while playing a step or two behind, matched from the
- * bottom (the stack grows at its top); null when there are none near enough. */
+/** Load test ratings for step s. While playing they may lag a step or two, matched from the bottom. Null if none are
+ * close enough. */
 function resultsNow(s: number): LayerResult[] | null {
   if (latestStep < 0 || !latest.length || Math.abs(latestStep - s) > 6) return null;
   const n = run.count(s);
@@ -532,7 +514,7 @@ function resultsNow(s: number): LayerResult[] | null {
   return out;
 }
 
-/** The layer the strength margin view shows weakest (-1 none): the model's own at rest, the load test's under a load. */
+/** The weakest layer to mark in the strength view (-1: none): the model's own at rest, the load test's under load. */
 function weakestLayer(s: number, res: LayerResult[] | null): number {
   if (run.cond.sin_slope <= 0) return -1;
   if (!test) {
@@ -566,8 +548,8 @@ function resetTest() {
   $("test").textContent = "Run the load test";
 }
 
-/** A line load in a skier's terms: Gaume and Reuter's (2017) skier standing (780 N/m), weighting the skis (1,950) and
- * jumping (3,900). */
+/** A line load in words, using Gaume and Reuter's (2017) skier: standing 780 N/m, weighting the skis 1,950, jumping
+ * 3,900. */
 function personWords(n: number): string {
   if (n < 700) return "less than a skier standing";
   if (n < 860) return "about a skier standing";
@@ -588,7 +570,7 @@ async function runTest() {
   $("play").textContent = "Play";
   slab = null;
   const s = Math.floor(step);
-  // the test is of the step's own layers: the block stops between steps (where a pause left it) and is drawn as they are
+  // the test uses the step's own layers, so drop any in-between state
   step = s;
   const kind = $<HTMLSelectElement>("load").value as TestKind;
   const now = performance.now() / 1000;
@@ -607,12 +589,12 @@ async function runTest() {
     if (ask === testAsk) resetTest();
     return;
   }
-  // reset, or another case or hour taken, while the GPU worked: the result is for what was on the screen before
+  // the case, hour or test changed while the GPU worked, so drop this result
   if (ask !== testAsk || lostInfo) return;
   const angle = (Math.asin(Math.min(1, run.cond.sin_slope)) * 180) / Math.PI;
   if (kind !== "weight") {
-    // a person: the load grows until the stretch of a weak layer they fail is long enough for the crack to spread
-    // (crack.py); then it runs through the slope, and the slab slides if the slope is steeper than a broken layer holds
+    // a person: the load grows until the crack can spread (crack.py); it runs, and the slab slides if the slope is
+    // steep enough
     const flat = kind === "remote" || flatGround; // on flat ground the person stands on the layer they collapse
     const sp = firstToSpread(r, flat);
     const init = weakestUnderSkier(r);
@@ -662,8 +644,7 @@ async function runTest() {
   test = { kind, phase: "loading", t0: now, target: w.load, layer: w.layer, failDepth: L.top + L.dz, spread: true, slides: true, collapse: 0, crackFrom: 0, localReach: 0, slope: false, text };
 }
 
-/** Whether the camera should be on the slab a spreading crack released round the pit: while the crack runs and the
- * slab slides, and for a moment after; then it comes back to the block. */
+/** Whether the camera should be on a released slab: while the crack runs and the slab slides, and briefly after. */
 function slopeWanted(now: number): boolean {
   if (!test || !test.slope) return false;
   if (test.phase === "cracking" || test.phase === "sliding") return true;
@@ -675,7 +656,7 @@ function testLoad(now: number): { extra: number; line: number; shown: number } {
   const f = Math.min(1, (now - test.t0) / tLoad);
   const ease = 1 - Math.pow(1 - f, 3);
   const shown = test.phase === "loading" || test.phase === "nothing" ? test.target * ease : test.target;
-  // a person below on flat ground adds nothing to this slope's stresses: the crack comes to it
+  // someone on flat ground below adds no load here; the crack comes to the block
   return test.kind === "weight" ? { extra: shown, line: SKIER_N_M, shown } : test.kind === "remote" ? { extra: 0, line: SKIER_N_M, shown } : { extra: 0, line: shown, shown };
 }
 
@@ -709,7 +690,7 @@ function readout(s: number, load: { shown: number }) {
     if (snow > 0.05) wx += ` · snowing ${fmt(snow, 1)} mm an hour`;
     if (rain > 0.05) wx += ` · raining ${fmt(rain, 1)} mm an hour`;
     if (snow <= 0.05 && rain <= 0.05) {
-      // the sun just up (within three degrees or so) is a sunrise or a sunset, as the view shows it, not night
+      // within about three degrees of the horizon counts as sunrise or sunset, not night
       const up = run.at(s, "sun_up");
       const morning = Number(localTime(manifest, run.cond, s).slice(-5, -3)) < 12;
       wx += up <= 0 ? " · night" : up < 0.05 ? (morning ? " · sunrise" : " · sunset") : run.at(s, "beam_w_m2") > 150 ? " · sun" : " · cloud";
@@ -894,7 +875,7 @@ function drawChart() {
   g.fillRect(W - 44, Hh - 9, 7, 7);
 }
 
-/** Whether a run has a layer of surface hoar at any step (my model grows none; a layer can be placed by hand). */
+/** Whether any step of the run has a surface hoar layer. */
 const hoarRuns = new WeakMap<Run, boolean>();
 function runHasHoar(r: Run): boolean {
   let has = hoarRuns.get(r);
@@ -932,7 +913,7 @@ function cardRows(rows: CardRow[]): string {
 function buildCard() {
   const c = manifest.report_card;
   $("card-body").innerHTML = `<h3>Against measurements and records</h3><ul>${cardRows(c.measured)}</ul>`
-    + `<h3>Against exact answers</h3><ul>${cardRows(c.exact)}</ul><p class="src">From the study's own results: ${c.sources}.</p>`;
+    + `<h3>Against exact answers</h3><ul>${cardRows(c.exact)}</ul>`;
   $("card-body").querySelectorAll<HTMLButtonElement>("button.show").forEach((b) => {
     b.addEventListener("click", () => void showCase(b.dataset.case!).catch(switchFailed));
   });
@@ -962,8 +943,7 @@ function unproject(inv: Float32Array, x: number, y: number, z: number): V3 {
   return [o[0] / o[3], o[1] / o[3], o[2] / o[3]];
 }
 
-/** The layer of the block under a point of the page (-1 none); after a load test gave, the slab that slid is picked
- * where it now lies. */
+/** The layer under a point of the page (-1: none), including on a slab that has slid. */
 function pick(clientX: number, clientY: number, slid: { depth: number; pose: { sl: number; drop: number } } | null = null): number {
   if (!run) return -1;
   const cv = renderer.canvas;
@@ -974,13 +954,13 @@ function pick(clientX: number, clientY: number, slid: { depth: number; pose: { s
   const p1 = unproject(pose.inv, x, y, 1);
   const dir = norm(sub(p1, p0));
   const { N } = slopeFrame(run.cond);
-  // the block's sides are plumb (x and z), its top and bottom along the slope (w = N . p)
+  // the block's sides are vertical; its top and bottom follow the slope (w = N . p)
   const o = [p0[0], p0[2], dot(p0, N)];
   const r = [dir[0], dir[2], dot(dir, N)];
   const s = Math.floor(step);
-  // (the block as drawn: between two steps, its layers as thick as they are that far on, under the snow coming in)
+  // (layers as drawn, including any in-between state)
   const H = drawnBlock.s === s ? drawnBlock.H : run.height(s);
-  // the block, or what is left of it and the slab where it came to rest (moved sl cos down the slope, drop into it)
+  // the block, or what's left of it plus the slab at rest (moved sl cos down the slope, drop into it)
   const boxes: { lo: number[]; hi: number[]; drop: number }[] = [];
   if (slid) {
     const wp = Math.max(0, H - slid.depth);
@@ -1071,7 +1051,7 @@ function controls() {
     pts.delete(e.pointerId);
     pinch = 0;
     dragging = pts.size > 0;
-    // on a touch screen a tap picks what to name (a layer, or a label's run), once, and a drag lets it go
+    // on touch, a tap picks a layer or label and a drag clears it
     if (e.pointerType !== "mouse" && pts.size === 0) {
       if (e.type === "pointerup" && travel < 8 && !several) tapAt = { x: e.clientX, y: e.clientY };
       else picked = null;
@@ -1090,8 +1070,7 @@ function controls() {
 
 // ---------------------------------------------------------------- the frame
 
-// The resolution holds a frame budget on slower GPUs: the canvas's pixel ratio comes down by steps while frames run
-// long, and goes back up while they're quick.
+// Lower the canvas's pixel ratio in steps while frames run long, and raise it again when they're quick.
 let dynScale = 1;
 let dynSlow = 0;
 let dynQuick = 0;
@@ -1125,8 +1104,7 @@ function resize() {
   const ratio = renderer.quality.ratio * dynScale;
   let w = Math.max(1, Math.round(cv.clientWidth * ratio));
   let h = Math.max(1, Math.round(cv.clientHeight * ratio));
-  // no side over the GPU's largest texture (8,192 px with the default limits; a wider canvas can't be drawn at all):
-  // both sides scaled down alike, so the view keeps the screen's shape, and the browser stretches it to fit
+  // keep both sides within the GPU's largest texture (8,192 px by default), scaled alike so the shape is kept
   const most = gpu.limits.maxTextureDimension2D;
   if (w > most || h > most) {
     const k = most / Math.max(w, h);
@@ -1144,7 +1122,7 @@ function smooth(a: number, b: number, x: number) {
   return t * t * (3 - 2 * t);
 }
 
-/** Flagging tape all round the block at height w: the measured depth (orange) or the reported slab's depth (red). */
+/** Tape round the block at height w: orange for the measured depth, red for the reported slab's. */
 function ring(w: number, mat: number, out: Box[]) {
   const h = 0.012;
   const e = 0.0025;
@@ -1154,8 +1132,8 @@ function ring(w: number, mat: number, out: Box[]) {
   out.push({ u0: 0.5, u1: 0.5 + e, s0: -0.5, s1: 0.5, w0: w - h, w1: w + h, shift: 0, mat, drop: 0 });
 }
 
-/** Where a slab is `t` s after it gave: it slides down the slope along the plane that gave, drops to the pit's floor
- * once it is half off the block, and comes to rest there, short of the ramp. `sl` m down the slope, `drop` m back into it. */
+/** Where a slab is `t` s after it failed: `sl` m down the slope, `drop` m into it. It slides along the failed plane,
+ * drops to the pit floor once half off the block, and stops short of the ramp. */
 function slidePose(t: number, wp: number, floorW: number, cosS: number): { sl: number; drop: number } {
   const stop = Math.min((pitFront - 0.6) / cosS, 1.4);
   const sl = Math.min(stop, 0.9 * t * t);
@@ -1164,7 +1142,7 @@ function slidePose(t: number, wp: number, floorW: number, cosS: number): { sl: n
   return { sl, drop };
 }
 
-/** An orthographic view (WebGPU's depth 0 to 1) of half-width `half`, from `near` to `far` along -z. */
+/** Orthographic projection (depth 0 to 1) of half-width `half`, from `near` to `far` along -z. */
 function ortho(half: number, near: number, far: number): Float32Array {
   const m = new Float32Array(16);
   m[0] = 1 / half;
@@ -1175,9 +1153,9 @@ function ortho(half: number, near: number, far: number): Float32Array {
   return m;
 }
 
-/** Whether the snow round the pit hides any of `targets` from the eye (or the eye is in the snow or on the pit's floor). */
+/** Whether the snow round the pit hides any of `targets` from the eye, or the eye is inside the snow. */
 function blocked(eye: V3, H: number, base: number, N: V3, targets: V3[]): boolean {
-  // the pit's floor under a point: the ground, then the ramp climbing back to the snow's surface
+  // pit floor under a point: the ground, then the ramp up to the snow surface
   const floorAt = (q: V3) => {
     if (Math.abs(q[0]) >= pitHalf || q[2] <= -PIT_BACK || q[2] >= pitFront + rampLen) return H;
     return base + (H - base) * Math.max(0, Math.min(1, (q[2] - pitFront) / rampLen));
@@ -1192,7 +1170,8 @@ function blocked(eye: V3, H: number, base: number, N: V3, targets: V3[]): boolea
   return false;
 }
 
-/** The snow line round the site (m above the sea): Rainier's by the month, moved so the site itself has the snow the model has. */
+/** Snow line round the site (m above sea level): Rainier's by month, shifted to agree with the model's snow at the
+ * site. */
 function snowlineAt(s: number, ground: number, depth: number): number {
   const t = new Date(Date.parse(run.cond.start_utc + ":00Z") + s * run.cond.step_h * 3600e3);
   const byMonth = [700, 700, 750, 1000, 1300, 1700, 2000, 2200, 2200, 1700, 1100, 800];
@@ -1202,7 +1181,7 @@ function snowlineAt(s: number, ground: number, depth: number): number {
   return line;
 }
 
-/** The weather and the light at a step, as the view shows them. */
+/** Weather and light at a step. */
 interface Look {
   sunE: number;
   sunN: number;
@@ -1231,7 +1210,7 @@ function weatherAt(s: number, ground: number): Look {
   const wet = snow + rain;
   // falling snow or rain comes from a full overcast, whatever the cloud factor says
   const cloud = Math.max(Math.max(0, Math.min(1, run.at(s, "cloud_frac") || 0)), wet > 0.05 ? 0.92 : 0, wet > 0.5 ? 1 : 0);
-  // how far one sees in falling snow or rain (Rasmussen and others' snow: about 1 km at 1 mm an hour)
+  // visibility in falling snow or rain (Rasmussen and others: about 1 km in snow at 1 mm/h)
   let fog = 0;
   if (snow > 0.02) fog += 3 / (1000 / Math.pow(Math.max(snow, 0.05), 0.75));
   if (rain > 0.02) fog += 3 / (6000 / Math.pow(Math.max(rain, 0.05), 0.6));
@@ -1261,7 +1240,7 @@ function weatherAt(s: number, ground: number): Look {
   };
 }
 
-/** The look a share f of the way from a to b: the sky clouding over, the snow starting to fall or easing, the sun moving. */
+/** Interpolate the sky, precipitation and sun a fraction f of the way from a to b. */
 function mixLook(a: Look, b: Look, f: number): Look {
   const o = { ...a };
   for (const k of Object.keys(a) as (keyof Look)[]) o[k] = a[k] + (b[k] - a[k]) * f;
@@ -1269,8 +1248,8 @@ function mixLook(a: Look, b: Look, f: number): Look {
   return o;
 }
 
-/** The frame loop. It asks for its next frame whatever a frame does, so a fault in one frame (logged once) can't stop
- * the page; it stops only when the graphics card is lost. */
+/** The frame loop. It always requests the next frame, so one failed frame can't stop the page. It stops only when the
+ * GPU is lost. */
 function frame(nowMs: number) {
   if (lostInfo) return;
   try {
@@ -1286,7 +1265,7 @@ function drawFrame(nowMs: number) {
   const dt = lastNow ? Math.min(0.1, now - lastNow) : 0;
   lastNow = now;
   if (!playing) releaseReadout();
-  // inside the run, always (a switch puts its run and step on the screen together, so this is only a guard)
+  // guard: keep the step inside the run
   if (!(step >= 0 && step <= lastStep())) step = Number.isFinite(step) ? clampStep(step) : 0;
   if (playing && !test) {
     const before = Math.floor(step);
@@ -1303,16 +1282,15 @@ function drawFrame(nowMs: number) {
   }
   if (slab && now - slab.t0 > T_SLIDE + 1.5) slab = null;
   const s = Math.floor(step);
-  // as the record plays from step s to the next, it is drawn turning into the next (between), not jumping to it: the
-  // weather and the light too (weatherAt). Not while a load test runs (it is the step's own layers'), nor into a step where
-  // the model lets a slab go (the slab slides off from the step before, as it was)
+  // blend towards the next step while playing, but not during a load test, nor into a step where the model releases a
+  // slab
   const mixF = BLEND && !test && s < lastStep() ? step - s : 0;
   if (!(betweenFor && betweenFor.run === run && betweenFor.s === s && betweenFor.f === mixF)) {
     drawnBlock = mixF > 1e-4 && !(run.cond.step_h < 24 && run.at(s + 1, "released_m") > 0) ? between(s, mixF) : ownStep(s);
     betweenFor = { run, s, f: mixF };
   }
   if (test && test.phase === "loading" && now - test.t0 >= tLoad) {
-    // the weight test's slab slides at once; a person's crack runs first, then the slab slides or settles
+    // in the weight test the slab slides at once; a person's crack runs first
     test.phase = test.kind === "weight" ? "sliding" : "cracking";
     test.t0 = now;
     $("result").textContent = test.text;
@@ -1349,17 +1327,15 @@ function drawFrame(nowMs: number) {
   const H = drawnBlock.H;
   const baseH = drawnBlock.base;
   const Hv = H / cosS;
-  // while a load test runs, the camera's aim eases down the slope towards where the slab will come to rest: over half
-  // way, so the slab's cut face (and the layer that gave, at its foot) clears the control panel
+  // during a load test, aim down the slope so the failed layer stays clear of the control panel
   const testAim = test && test.failDepth > 0 ? 1 : 0;
   aimEase += (testAim - aimEase) * Math.min(1, dt * 3);
-  // a slab released round the pit: the camera draws back and looks up the slope to its crown as the crack runs
+  // for a released slab, draw back and look up to the crown as the crack runs
   const slopeAim = slopeWanted(now) ? 1 : 0;
   slopeEase += (slopeAim - slopeEase) * Math.min(1, dt * 2.2);
   const restS = Math.min((pitFront - 0.6) / cosS, 1.4) * cosS;
   const restY = (baseH - restS * sinS) / cosS;
-  // the camera frames the block by its height: eased while the record plays, so that it glides on rather than changing
-  // pace each time the snow does (as a storm starts or stops), and at once otherwise
+  // frame the block by its height, eased while playing so storms don't jerk the camera
   frameHv = playing && !test && Number.isFinite(frameHv) ? frameHv + (Hv - frameHv) * Math.min(1, dt * 8) : Hv;
   const centre: V3 = [0, Math.max(frameHv, 0.4) * 0.5, 0];
   let target: V3 = add(centre, scale(sub([0, restY, restS], centre), 0.55 * aimEase));
@@ -1370,24 +1346,21 @@ function drawFrame(nowMs: number) {
     target = add(target, scale(sub(up, target), slopeEase));
   }
   const cv = renderer.canvas;
-  // a deep pack or a narrow screen is seen from further away
-  // far enough back to frame the whole block (and further on a narrow screen)
-  // (and while a load test runs, a little further back, so the load and the slab's resting place both show)
-  // (the course's cards take part of the screen: the block is framed in what they leave free)
+  // fit the whole block in the space the course's cards leave free, from further off on a narrow screen or during a
+  // load test
   const freeW = courseInset ? Math.max(160, cv.clientWidth - courseInset.l - courseInset.r) : cv.clientWidth;
   const freeH = courseInset ? Math.max(160, cv.clientHeight - courseInset.t - courseInset.b) : cv.clientHeight;
   const fitH = courseInset ? cv.clientHeight / freeH : 1;
   const blockDist = (1.25 + 0.35 * aimEase) * cam.dist * Math.max(1, 0.42 * frameHv + 0.35) * Math.max(1, 1.05 / (freeW / Math.max(1, freeH))) * fitH;
-  // a slab released round the pit is seen from the side and a way off, eased to from the reader's own view
+  // ease from the reader's view to a side view of a released slab
   const dist = blockDist + (SLOPE_VIEW.dist * Math.max(1, 1.05 / (cv.width / cv.height)) - blockDist) * slopeEase;
   const yawE = cam.yaw + (SLOPE_VIEW.yaw - cam.yaw) * slopeEase;
   const eyeAt = (pitchDeg: number): V3 => {
     const cy = Math.cos(pitchDeg * DEG);
     return add(target, [dist * Math.sin(yawE * DEG) * cy, dist * Math.sin(pitchDeg * DEG), dist * Math.cos(yawE * DEG) * cy]);
   };
-  // the eye stays clear of the land and sees the block over it. A far view (a flight in, the course map's) could
-  // otherwise sit inside a ridge or behind one, more so on a narrow screen, framed from further off. The lowest clear
-  // pitch is found by halves; the eye rises to it at once and settles back as the way clears
+  // Keep the eye above the terrain with a clear view of the block. The lowest clear pitch is found by bisection; the
+  // eye rises to it at once and settles back slowly.
   let pitch = cam.pitch + (SLOPE_VIEW.pitch - cam.pitch) * slopeEase;
   let needLift = 0;
   if (dist > LAND_NEAR && !landClear(eyeAt(pitch), target)) {
@@ -1405,8 +1378,7 @@ function drawFrame(nowMs: number) {
   landLift = Math.max(needLift, landLift + (needLift - landLift) * Math.min(1, dt * 1.5));
   if (landLift < 0.01) landLift = 0;
   pitch = Math.min(86, pitch + landLift);
-  // the eye rises over the pit's rim until it sees the whole block: at once, but smoothly while the record plays (the
-  // block growing or settling under it)
+  // raise the eye over the pit's rim until the whole block shows: at once, or smoothly while playing
   const pitch0 = pitch;
   while (pitch < 86 && blocked(eyeAt(pitch), H, baseH, N, [target, [0, (baseH + 0.06) / cosS, 0]])) pitch += 1.5;
   const needRim = pitch - pitch0;
@@ -1416,10 +1388,8 @@ function drawFrame(nowMs: number) {
   const fovY = 46 * DEG;
   const viewM = lookAt(eye, target, [0, 1, 0]);
   const proj = perspective(fovY, cv.width / cv.height, 0.05, 1500);
-  // the block's middle is drawn at the middle of what the page's panels leave free of the screen (the control panel
-  // covers its bottom, and on a phone the readout its top), eased as the panel folds or opens. The readout's top is an
-  // allowance, not its height now: that changes with its words (a picked layer adds a line), and the view mustn't
-  // follow it about.
+  // Centre the block in the space the panels leave free, eased as the panel folds. The readout's height is a fixed
+  // allowance, because its real height changes with its text and would move the view.
   const topFree = courseInset ? courseInset.t : cv.clientWidth < 700 ? 0.2 * cv.clientHeight : 0;
   const bottomFree = courseInset ? cv.clientHeight - courseInset.b : ui.panel ? ui.panel.top : cv.clientHeight;
   const wantShift = Math.max(-0.45, Math.min(0.5, 1 - (topFree + bottomFree) / Math.max(1, cv.clientHeight)));
@@ -1454,24 +1424,23 @@ function drawFrame(nowMs: number) {
   const wdir = toScene(c, lk.windE, lk.windN, 0);
   const ws = lk.ws;
   const { snow, rain, cloud, fog, cloudBase, cloudTop, snowline, treeSnow } = lk;
-  // the kind of snow at the surface: the next step's once its snow is coming in on top
+  // kind of the surface snow (the next step's once new snow is coming in)
   const sn = snowAt(drawnBlock.over > 0 ? s + 1 : s);
   const flakes = Math.round(lk.flakes);
   const boxes: Box[] = [];
   let failDepth = -1;
-  // the crack along the plane that gave, as far as it has run (the whole plane, as before, unless a crack is running)
+  // how far the crack has run along the failed plane (all of it unless a crack is running)
   const crackView = { reach: -1, origin: 0, walls: false };
-  // the slab a spreading crack releases round the pit, and the cracks on the snow's surface
+  // the released slab, and the cracks on the snow surface
   const slopeView = { crown: 0, boxes: false, cracks: false };
-  // and what the labels name: the plane that gave and where the slab is, the load, the tape, the stake, a released slab
+  // what the labels point at: failed plane, slab, load, tape, stake, released slab
   let gave: { depth: number; pose: { sl: number; drop: number } } | null = null;
   let onTop: { text: string; uh: number; sh: number; w0: number; w1: number; pose: { sl: number; drop: number } | null } | null = null;
   let tape: [number, number] | null = null;
   let stake: { w: number; text: string } | null = null;
   let released: { w0: number; w1: number; text: string; pose: { sl: number; drop: number } } | null = null;
   const loadText = (shown: number) => (test!.kind === "weight" ? `load: ${fmt(shown)} kg/m²` : test!.kind === "remote" ? `a person ${REMOTE_M} m below: ${fmt(shown)} N/m` : `skier: ${fmt(shown)} N/m`);
-  // how far a slab can slide before the pit's downhill wall stops it (m along the slope)
-  // the crack along the plane that gave: running out from where it started, through the pit's walls when it spreads
+  // the crack runs out from its start along the failed plane, and through the pit's walls if it spreads
   if (test && test.failDepth > 0 && test.phase !== "loading" && test.phase !== "nothing") {
     const far = test.slope ? Math.hypot(SLAB_HALF, test.crackFrom + PIT_BACK + CROWN_M) + 1 : CRACK_SHOWN_M + Math.abs(test.crackFrom) + 3;
     const t = test.phase === "cracking" ? Math.min(1, (now - test.t0) / T_CRACK) : 1;
@@ -1484,14 +1453,14 @@ function drawFrame(nowMs: number) {
   const slidOff = !!test && test.slides && test.spread && (test.phase === "sliding" || test.phase === "held");
   const settled = !!test && test.spread && !test.slides && (test.phase === "collapsed" || test.phase === "held");
   if (test && test.failDepth > 0 && (test.phase === "cracking" || ((test.phase === "held" || test.phase === "collapsed") && !slidOff && !settled))) {
-    // the crack is running (or ran and stopped): the block stands whole, the crack drawn along the plane
+    // the crack is running or has stopped: the block stands whole with the crack drawn on it
     failDepth = test.failDepth;
     boxes.push({ u0: -0.5, u1: 0.5, s0: -0.5, s1: 0.5, w0: 0, w1: H, shift: 0, mat: MAT.SNOW, drop: 0 });
     if (test.kind === "skier") boxes.push(ski(H, 0, 0));
     gave = { depth: test.failDepth, pose: { sl: 0, drop: 0 } };
     if (test.kind === "skier") onTop = { text: loadText(test.target), uh: 0.62, sh: 0.035, w0: H, w1: H + 0.025, pose: null };
   } else if (test && settled && test.failDepth > 0) {
-    // the layer collapsed under the slab: the slab sits lower by the collapse, and stays (a whumpf, no avalanche)
+    // the layer collapsed without a slide (a whumpf): the slab sits lower and stays
     failDepth = test.failDepth;
     const wp = Math.max(0, H - test.failDepth);
     const drop = test.collapse * Math.min(1, (now - test.t0) / 0.15);
@@ -1503,11 +1472,10 @@ function drawFrame(nowMs: number) {
     failDepth = test.failDepth;
     const wp = Math.max(0, H - test.failDepth);
     if (test.slope) {
-      // the slab round the pit breaks away along its crown and runs down the slope: drawn as boxes of the same layers
-      // (the slab, its bed, and the snow round its crown and flanks), which take the place of the snow's surface there
+      // the released slab and the snow round it are drawn as boxes of the same layers, in place of the snow surface
       const crown = -(PIT_BACK + CROWN_M);
       const t = test.phase === "sliding" ? now - test.t0 : T_SLIDE;
-      // a slab on a broken layer at the slope's angle, against the friction the layer is left with: a = g (sin - tan(slide) cos)
+      // a slab on a broken layer accelerates at a = g (sin - tan(slide) cos)
       const L0 = latest[test.layer];
       const mu = Math.tan(((L0?.slideDeg ?? 30) * Math.PI) / 180);
       const acc = Math.max(0.5, 9.81 * (sinS - mu * cosS));
@@ -1523,7 +1491,7 @@ function drawFrame(nowMs: number) {
       slopeView.boxes = true;
     }
     boxes.push({ u0: -0.5, u1: 0.5, s0: -0.5, s1: 0.5, w0: 0, w1: wp, shift: 0, mat: MAT.SNOW, drop: 0 });
-    // the slab slides off and stays where it came to rest, with the load still on it, until the test is reset
+    // the slab stays where it came to rest, load still on it, until the test is reset
     const { sl, drop } = slidePose(test.phase === "sliding" ? now - test.t0 : T_SLIDE, wp, baseH, cosS);
     boxes.push({ u0: -0.5, u1: 0.5, s0: -0.5, s1: 0.5, w0: wp, w1: H, shift: sl, mat: MAT.SNOW, drop });
     const top = test.kind === "skier" ? ski(H, sl, drop) : test.kind === "remote" ? null : { ...plate(H, test.target), shift: sl, drop };
@@ -1540,10 +1508,10 @@ function drawFrame(nowMs: number) {
       onTop = { text: loadText(load.shown), uh: top.u1, sh: top.s1, w0: top.w0, w1: top.w1, pose: null };
     }
   }
-  // what the model is held against: the measured depth, and the depth of the reported slab
+  // the measured depth, and the reported slab's depth
   if (c.measured) {
-    // a snow stake beside the block, marked where the station measured the depth
-    // (between two steps the mark moves from the one's depth to the other's; its label says the step's own)
+    // snow stake marked at the station's measured depth, interpolated between steps (the label gives the step's
+    // value)
     const md = lk.md;
     const top = Math.max(H, baseH + (Number.isFinite(md) ? md : 0)) + 0.6;
     boxes.push({ u0: 0.88, u1: 0.93, s0: -0.98, s1: -0.93, w0: 0, w1: top, shift: 0, mat: MAT.STAKE, drop: 0 });
@@ -1573,7 +1541,7 @@ function drawFrame(nowMs: number) {
       released = { w0: wp, w1: slabHeight, text: `released: a ${fmt(slab.thick * 100)} cm slab`, pose: { sl, drop } };
     }
   }
-  // what a tap picked (resolved now, where the labels and the slab are, and kept: the view may move under it)
+  // resolve a tap now and keep the result, since the view may move under it
   if (tapAt) {
     const t = showLabels ? labels.hit(tapAt.x, tapAt.y) : null;
     if (t && t.band) {
@@ -1585,7 +1553,7 @@ function drawFrame(nowMs: number) {
     tapAt = null;
   }
   if (picked && picked.step !== s) picked = null;
-  // what the mouse is on: a label (its run of layers), or a layer of the block or of the slab that slid
+  // what the mouse is on: a label's run of layers, or a layer of the block or slid slab
   hover = -1;
   hoverTag = null;
   hoverBand = null;
@@ -1603,7 +1571,7 @@ function drawFrame(nowMs: number) {
       if (hover >= 0 && run.layer(s, hover).kind !== 6) hoverBand = layerBand(s, hover);
     }
   }
-  // nothing to draw while nothing on screen would change: paused, the camera still, no test or slab moving, no flakes
+  // skip drawing when nothing would change: paused, camera still, no test running, no snow falling
   const moving = playing || flakes > 0 || !!slab || Math.abs(aimEase - testAim) > 0.002 || Math.abs(slopeEase - (slopeWanted(now) ? 1 : 0)) > 0.002 || renderer.fading() || Math.abs(wantShift - viewShift) > 0.001 || Math.abs(wantX - viewShiftX) > 0.001 || (!!test && test.phase !== "held" && !(test.phase === "nothing" && now - test.t0 > tLoad + 0.2));
   const hlKey = hoverBand ? `${hoverBand.i0}-${hoverBand.i1}` : courseHighlight ? `c${courseHighlight[0]}-${courseHighlight[1]}` : "";
   const drawKey = `${run.cond.id}|${s}|${mixF.toFixed(4)}|${view}|${cam.yaw}|${cam.pitch}|${cam.dist}|${landLift.toFixed(3)}|${cv.width}x${cv.height}|${test ? test.phase + test.kind + test.target : ""}|${resultsSeen}|${hlKey}|${terrain.mountain}`;
@@ -1617,7 +1585,7 @@ function drawFrame(nowMs: number) {
     if (drawn === 1) loader.begin("view");
     renderer.draw({
     viewProj: vp, invViewProj: inv, sunViewProj, treeViewProj, eye, tanHalfFov: Math.tan(fovY / 2), camR, camU, pitBack: PIT_BACK, pitFront, sun, nvec: N, sinSlope: sinS, cosSlope: cosS,
-    // the snow's surface round the pit is level with the block's top: the base layer is taken as lying on the ground's surface
+    // the snow surface is level with the block's top, so the base layer lies on the ground
     siteGround: ground, snowVertical: H / cosS, pitHalf, hour: drawnBlock.slot, slabHour: slabStep, view, time: FIXED_TIME ?? now, height: H, slabHeight, failDepth,
     recordHour: s * c.step_h, slabRecordHour: slabStep * c.step_h, resultsOffset: drawnBlock.over,
     crackReach: crackView.reach, crackOrigin: crackView.origin, crackWalls: crackView.walls,
@@ -1633,10 +1601,10 @@ function drawFrame(nowMs: number) {
       void gpu.queue.onSubmittedWorkDone().then(() => {
         loader.end("view");
         loader.finish();
-      }, () => undefined); // the graphics card lost meanwhile: gpuLost has said so
+      }, () => undefined); // the GPU was lost meanwhile
     }
   }
-  // the labels follow the block whenever it is drawn anew, and when the page's own panels move
+  // move the labels whenever the block is redrawn or a panel moves
   if (showLabels) {
     const card = $("card").classList.contains("on");
     const labelKey = `${drawKey}|${card}|${uiSeen}|${hoverTag ? "t" : ""}`;
@@ -1668,8 +1636,7 @@ function drawFrame(nowMs: number) {
 }
 
 function plate(H: number, kg: number): Box {
-  // the weight: a stack of steel plates (7,850 kg/m3), as heavy as the load on the block's square metre; the result
-  // still reads it as so much new snow
+  // draw the load as steel plates (7,850 kg/m3) of the same weight
   const t = Math.max(0.004, kg / 7850);
   return { u0: -0.45, u1: 0.45, s0: -0.45, s1: 0.45, w0: H, w1: H + t, shift: 0, mat: MAT.PLATE, drop: 0 };
 }
@@ -1685,24 +1652,23 @@ const LIVE_NAMES: Record<LiveCase, string> = {
   edith: "Edith Creek slope, your settings",
   paradise: "Paradise's pillow, your settings",
   crown: "The 2010 crown, your settings",
-  // the course's made-up winters (live/bake_made.py): not in the Case menu; the course opens them, or ?cond=live-made&made=<id>
+  // The course's made-up winters (live/bake_made.py). Not in the Case menu: ?cond=live-made&made=<id>
   made: "A made-up winter, your settings",
 };
 const lives = new Map<string, LiveColumn>();
-// the places, for the message when the graphics card is lost
+// place names, for the GPU-lost message
 const SITE_NAMES: Record<string, string> = { edith: "Edith Creek", paradise: "Paradise", crown: "the Ingraham Direct crown", made: "a made-up winter's slope" };
 /** The made-up winters' spells and recipes, once loaded, and which winter runs. */
 let madeIdx: { idx: MadeIndex; buf: ArrayBuffer } | null = null;
 let madeWinter = "storms";
-/** The land round the run's site, for the camera to keep clear of (useRun sets it). */
+/** Terrain round the site, which the camera keeps clear of (set by useRun). */
 let landNear: NearTextures | null = null;
-/** How far the camera's pitch is lifted to keep the eye clear of the land, degrees (eased down, risen at once). */
+/** Degrees the camera is raised to clear the terrain (rises at once, eases down). */
 let landLift = 0;
-/** Round the block the pit's own test (blocked) keeps the eye clear; the land's starts this far off, m. */
+/** Within this distance of the block (m), the pit test (blocked) keeps the eye clear instead. */
 const LAND_NEAR = 30;
 
-/** The land under a point of the scene (x across, z the way the slope faces): the scene's height of the ground and the
- * crowns there, as the shader places the 10 m surface; -Infinity off the near square or before it's loaded. */
+/** Height of the ground plus tree crowns under a scene point; -Infinity off the near square or before it loads. */
 function landY(x: number, z: number): number {
   if (!landNear || !run) return -Infinity;
   const site = landNear.site;
@@ -1715,8 +1681,7 @@ function landY(x: number, z: number): number {
   return Number.isFinite(h) ? h - site.ground_m : -Infinity;
 }
 
-/** Whether an eye is clear of the land and sees the target over it: some metres above the ground and the crowns under
- * it, and the line to the target above them, but for the last LAND_NEAR m round the block. */
+/** Whether the eye is above the terrain and can see the target over it, ignoring the last LAND_NEAR m. */
 function landClear(eye: V3, target: V3): boolean {
   if (eye[1] < landY(eye[0], eye[2]) + 8) return false;
   const dx = eye[0] - target[0];
@@ -1730,7 +1695,7 @@ function landClear(eye: V3, target: V3): boolean {
   }
   return true;
 }
-/** The made-up winter of the run on the screen (madeWinter is the one asked for, which a queued run may not yet be). */
+/** The made-up winter on screen (madeWinter is the one requested, which may still be queued). */
 let runMade: string | null = null;
 
 async function liveColumn(name: string): Promise<LiveColumn> {
@@ -1747,27 +1712,26 @@ async function liveColumn(name: string): Promise<LiveColumn> {
   return lc;
 }
 
-/** The place a case belongs to: a live run and the baked runs of the same place share it. */
+/** A case's place: a live run and the baked runs of the same place share it. */
 function family(k?: Case): string {
   return k ? k.id.replace(/^live-/, "") : "";
 }
 
 const liveSet: Record<string, number> = {
   t_offset: 0, precip_scale: 1, facets: 1, wind_pack: 1, new_wind_max: 1e9, drift_share: 0,
-  // the teaching rules (live/teach.py; 11 December 2026): the slope turned to face another way, wind loading, hoar grown
+  // teaching rules (live/teach.py): slope aspect, wind loading, surface hoar growth
   aspect_deg: -1, wind_load: 0, hoar: 0, hoar_gain: 1,
 };
 /** liveSet as the study runs it, for the course to start each lesson from. */
 const LIVE_DEFAULTS: Record<string, number> = { ...liveSet };
-/** The teaching gain on the frost that grows surface hoar when "Surface hoar grows" is on (column.PARAMS hoar_gain). */
+/** Frost gain used when "Surface hoar grows" is on (column.PARAMS hoar_gain). */
 const HOAR_GAIN = 2.5;
 /** The ways a slope can be turned to face, from north. */
 const ASPECTS: [number, string][] = [[0, "north"], [45, "north-east"], [90, "east"], [135, "south-east"], [180, "south"], [225, "south-west"], [270, "west"], [315, "north-west"]];
-/** Surface hoar placed by hand on a live run (a teaching hook: my model doesn't grow hoar, its switch is off): crystal
- * size in mm and the UTC time to lay it, or none. */
+/** Surface hoar placed by hand on a live run: crystal size (mm) and UTC time, or none. */
 let placedHoar: { mm: number; at: string } | null = null;
 
-/** liveSet as the column reads it: with the placed hoar's hour counted from the live run's start. */
+/** liveSet in the form the column reads, with the hoar's hour counted from the run's start. */
 function liveSettings(lc: LiveColumn): number[] {
   const over: Record<string, number> = { ...liveSet, hoar_place_mm: 0, hoar_place_h: -1 };
   if (placedHoar) {
@@ -1780,7 +1744,7 @@ function liveSettings(lc: LiveColumn): number[] {
   return lc.settings(over);
 }
 
-/** The status line's words for the teaching rules that are on (the slope turned, wind loading, hoar grown). */
+/** Status text for the teaching rules that are on. */
 function teachWords(lc: LiveColumn): string {
   const on: string[] = [];
   if (lc.canTurn && liveSet.aspect_deg >= 0) on.push(`the slope turned to face ${ASPECTS.find(([v]) => v === liveSet.aspect_deg)?.[1] ?? `${liveSet.aspect_deg}°`}`);
@@ -1799,16 +1763,15 @@ function placedWords(lc: LiveColumn): string {
 let liveCase: LiveCase = "edith";
 let liveWinter = 2011;
 let liveBusy = false;
-let liveQueued: { which: LiveCase; at?: number; gen: number } | null = null; // a run asked for while one was running
+let liveQueued: { which: LiveCase; at?: number; gen: number } | null = null; // a run requested while another was running
 
 function liveFile(which: LiveCase): string {
   return which === "paradise" ? `paradise-${liveWinter}` : which === "made" ? `made-${madeWinter}` : which;
 }
 
-/** Run my snow model live for a case with liveSet's settings, then put it on the screen with its site's land, all at
- * once (useRun). One run at a time on the GPU: one asked for meanwhile (a slider moved again) waits its turn, the
- * latest only. Resolves false when a later switch overtook this one or it is waiting its turn; rejects when its files
- * didn't come. */
+/** Run the model live with liveSet's settings and show the result (useRun). One run at a time: a request made
+ * meanwhile waits, and only the latest is kept. Resolves false if overtaken or queued; rejects if a file fails to
+ * load. */
 async function setLive(which: LiveCase = liveCase, at?: number, gen = ++switchGen): Promise<boolean> {
   liveCase = which;
   if (liveBusy) {
@@ -1861,12 +1824,12 @@ async function setLive(which: LiveCase = liveCase, at?: number, gen = ++switchGe
     liveBusy = false;
     const q = liveQueued;
     liveQueued = null;
-    // the run asked for meanwhile, unless a later switch overtook it too
+    // start the queued run, unless a later switch overtook it too
     if (q && q.gen === switchGen && !lostInfo) void setLive(q.which, q.at, q.gen).catch(switchFailed);
   }
 }
 
-/** The live controls as liveSet has them. */
+/** Set the live controls from liveSet. */
 function syncLiveControls() {
   $<HTMLInputElement>("lv-t").value = String(liveSet.t_offset);
   $<HTMLInputElement>("lv-p").value = String(liveSet.precip_scale);
@@ -1881,9 +1844,9 @@ function syncLiveControls() {
   labelLiveControls();
 }
 
-/** The way the live run's own slope faces (deg from north), for the aspect menu's first entry. */
+/** Which way the site's own slope faces (degrees from north). */
 let ownFaces = -1;
-/** The aspect menu's first entry: the slope's own way, named (once the menu has its entries). */
+/** Name the site's own aspect in the menu's first entry. */
 function ownAspect(faces = ownFaces) {
   ownFaces = faces;
   const sel = $<HTMLSelectElement>("lv-aspect");
@@ -1949,15 +1912,15 @@ function liveControls() {
 
 // ---------------------------------------------------------------- checks of the live runs (checks/live_check.mjs)
 
-/** The study's own what-if settings run live on the Edith Creek slope (from 1 October 2007, on the column as the study
- * had it then) against the same settings in the study's baked runs (applied since 2006), from 1 November. */
+/** Compare what-if settings run live on the Edith Creek slope (applied from 1 October 2007) with the baked runs
+ * (applied since 2006), from 1 November. */
 async function liveVariants() {
   const lc = await liveColumn("edith");
   const edith = manifest.cases.find((k) => k.id === "edith")!;
   const offset = Math.round((Date.parse(edith.conditions[0].start_utc + ":00Z") - Date.parse(lc.meta.start_utc + ":00Z")) / 3600e3);
   const rows = [];
   for (const c of edith.conditions) {
-    // the same slope only: the north- and south-facing ones have weather of their own
+    // the same slope only; the north- and south-facing ones have their own weather
     if (Math.abs(c.site.slope_deg - lc.meta.site.slope_deg) > 0.01 || Math.abs(c.site.faces_deg - lc.meta.site.faces_deg) > 0.1) continue;
     const { out } = await lc.run([lc.settings(c.settings)], 1, 0);
     const baked = await loadRun(manifest, edith, c);
@@ -1980,7 +1943,7 @@ async function liveVariants() {
   return rows;
 }
 
-/** A case's what-if settings run on the GPU and on the CPU from the same starting state. */
+/** Compare what-if settings on the GPU and CPU from the same starting state. */
 async function liveExact(name = "edith") {
   const lc = await liveColumn(name);
   const meta = await (await fetch(`data/live/${name}-variants.json`)).json();
@@ -1997,7 +1960,7 @@ async function liveExact(name = "edith") {
   return rows;
 }
 
-/** Each hour's diagnostics against another run's: depth, water, the two indices, and the hours of release. */
+/** Compare hourly diagnostics with another run's: depth, water, the two indices, release hours. */
 function compareOut(out: Float32Array, ref: Float32Array, H: number, N: number, refOffset = 0) {
   const r = { depth: 0, water: 0, natural: 0, skier: 0, rated: 0, releasesGpu: [] as number[], releasesCpu: [] as number[] };
   for (let h = 0; h < H; h++) {
@@ -2016,10 +1979,10 @@ function compareOut(out: Float32Array, ref: Float32Array, H: number, N: number, 
   return r;
 }
 
-/** A live stack against a baked one, layer by layer: how many steps differ in the count of layers or their kinds, and
- * how far the thickness, density and temperature stray where they agree. */
+/** Compare a live stack with a baked one, layer by layer: steps where the count or kinds differ, and the largest
+ * differences in thickness, density and temperature. */
 function compareStacks(lay: Float32Array, La: number, baked: Float32Array, Lb: number, steps: number, offA = 0, offB = 0) {
-  // kinds are compared exactly; the tag of what last wetted a layer (read only for crusts) is counted apart
+  // kinds must match exactly; the wetting tag (only used for crusts) is counted separately
   const r = { countDiffers: 0, kindsDiffer: 0, causeTagDiffers: 0, thickness: 0, density: 0, temperature: 0, firstDifferent: -1, examples: [] as number[][] };
   const count = (a: Float32Array, L: number, s: number) => {
     let n = 0;
@@ -2044,7 +2007,7 @@ function compareStacks(lay: Float32Array, La: number, baked: Float32Array, Lb: n
       const cb = Math.round(baked[b + 5]);
       if (ca % 8 !== cb % 8 || ((ca % 8 === 5 || ca % 8 === 7) && ca !== cb)) {
         same = false;
-        // step, layer from the top, kind+8*cause live and baked, the layer's thickness (cm), density, temperature, age (days)
+        // step, layer from the top, kind+8*cause live and baked, thickness (cm), density, temperature, age (days)
         if (r.examples.length < 12) r.examples.push([s, k, ca, cb, lay[a] * 100, lay[a + 1] / Math.max(lay[a], 1e-6), lay[a + 3], lay[a + 4] / 24]);
       } else if (ca !== cb) {
         r.causeTagDiffers++;
@@ -2061,8 +2024,7 @@ function compareStacks(lay: Float32Array, La: number, baked: Float32Array, Lb: n
   return r;
 }
 
-/** Surface hoar (the switch on, or placed by hand) run on the GPU against the CPU from the same starting state: each
- * hour's diagnostics and the stacks, so the hoar layers must come at the same steps with the same tag. */
+/** Compare surface hoar, grown or placed by hand, on the GPU and CPU: hourly diagnostics and stacks. */
 async function liveHoar(name = "edith-hoar") {
   const lc = await liveColumn(name.replace(/-hoar$/, ""));
   const meta = await (await fetch(`data/live/${name}.json`)).json();
@@ -2091,9 +2053,8 @@ async function liveHoar(name = "edith-hoar") {
   return rows;
 }
 
-/** The teaching rules (a slope turned to face another way, wind loading, hoar grown with the teaching gain) run on the
- * GPU against the CPU runs live/bake_live.py made with teach.py from the same starting state: every hour's diagnostics,
- * and the stacks every step_h hours. */
+/** Compare the teaching rules on the GPU with live/bake_live.py's CPU runs: hourly diagnostics, and stacks every
+ * step_h hours. */
 async function liveTeach(name = "edith-teach") {
   const lc = await liveColumn(name.replace(/-teach$/, ""));
   const meta = await (await fetch(`data/live/${name}.json`)).json();
@@ -2115,14 +2076,13 @@ async function liveTeach(name = "edith-teach") {
     const g = await lc.run([lc.settings(v.settings)], L);
     const sub = new Float32Array(S * L * 6);
     for (let k = 0; k < S; k++) sub.set(g.lay.subarray(k * every * L * 6, (k * every + 1) * L * 6), k * L * 6);
-    // the sun the GPU put on the slope against the CPU's, through the diagnostics it shapes (surface temperature, depth)
+    // the GPU's and CPU's sun on the slope, compared through surface temperature and depth
     rows.push({ id: v.id, ...compareOut(g.out, cpu, H, N), stacks: compareStacks(sub, L, lay, Lr, S) });
   }
   return rows;
 }
 
-/** The course's made-up winters: each one's GPU run (the spells joined in the browser, from the bare column) against
- * live/bake_made.py's CPU run, hour by hour, and the stacks once a day. */
+/** Compare each made-up winter on the GPU with live/bake_made.py's CPU run: hourly diagnostics, daily stacks. */
 async function liveMade() {
   madeIdx ??= await LiveColumn.loadMade();
   const meta = await (await fetch("data/live/made-ref.json")).json();
@@ -2150,7 +2110,7 @@ async function liveMade() {
   return rows;
 }
 
-/** Edith Creek: the GPU's column with the study's settings against the study's own CPU run, hour by hour. */
+/** Edith Creek: GPU against CPU, hour by hour. */
 async function liveCheck() {
   const lc = await liveColumn("edith");
   const m = lc.meta;
@@ -2158,7 +2118,7 @@ async function liveCheck() {
   return { hours: m.hours, ms, ...compareOut(out, lc.refOut!, m.hours, m.nout), stacks: compareStacks(lay, manifest.layers_max, lc.refLay!, m.lmax!, m.hours) };
 }
 
-/** Paradise: each winter run live with the study's settings against the study's own baked winter, day by day. */
+/** Paradise: each live winter against the baked one, day by day. */
 async function liveParadiseCheck() {
   const kase = manifest.cases.find((k) => k.id === "paradise")!;
   const rows = [];
@@ -2180,8 +2140,8 @@ async function liveParadiseCheck() {
   return rows;
 }
 
-/** The crown: run live with the study's settings against the study's CPU run from the same state (every hour since
- * 1 October 2009), and against its baked run's stacks (20 May to 8 June 2010). */
+/** The crown: the live run against the CPU run (hourly since 1 October 2009) and the baked stacks (20 May to 8 June
+ * 2010). */
 async function liveCrownCheck() {
   const lc = await liveColumn("crown");
   const m = lc.meta;
@@ -2199,19 +2159,17 @@ function qualityTier(): Quality {
   const q = params.get("q");
   const dpr = window.devicePixelRatio || 1;
   const phone = matchMedia("(pointer: coarse)").matches || Math.min(screen.width, screen.height) < 700;
-  // dense screens: a pixel ratio of 1.5 and no multisampling (the pixels are the cost).
-  // Nor on a screen of over 5 million pixels (a 4K screen at a ratio of 1), whose pixels are as small: there 4x
-  // multisampling took 530 MB of the graphics card's memory (180 without; no dense screen takes over 320) and 15% of
-  // the frame's GPU time, for edges the FXAA draws as well (9 December 2026). Up to 3,440 x 1,440 it stays.
+  // On dense screens, cap the pixel ratio at 1.5 and skip multisampling. Skip it above 5 million pixels too: on a 4K
+  // screen 4x multisampling took 530 MB of GPU memory instead of 180, and 15% of the frame's GPU time, for edges FXAA
+  // already smooths.
   const dense = dpr > 1.25;
   const big = screen.width * screen.height * dpr * dpr > 5e6;
   if (q === "low" || (phone && q !== "high")) return { scale: 0.4, steps: 96, aoRays: 6, farShadows: false, shadowSize: 1024, flakes: 15000, trees: 1800, msaa: 1, ratio: Math.min(dpr, 1.5) };
   return { scale: 0.5, steps: 140, aoRays: 8, farShadows: true, shadowSize: 2048, flakes: 40000, trees: 4000, msaa: dense || big ? 1 : 4, ratio: Math.min(dpr, 1.5) };
 }
 
-/** While the record plays, the readout keeps the height of its tallest lines so far, so that its edge (and the labels
- * kept clear of it) doesn't jump as lines come and go from one step to the next. It fits its lines again once the
- * record stops or the case changes (releaseReadout). */
+/** While playing, keep the readout as tall as its tallest text so far, so its edge doesn't jump. releaseReadout fits
+ * it again. */
 let readoutHeld = 0;
 function holdReadout() {
   const el = $("readout");
@@ -2231,7 +2189,7 @@ function releaseReadout() {
   $("readout").style.minHeight = "";
 }
 
-/** Keep `ui` up to date: the panels' places change with their contents, the screen's size and the drawer. */
+/** Update `ui` when the panels change size or place. */
 function watchBoxes() {
   const ids: BoxId[] = ["title", "readout", "panel", "card"];
   const read = () => {
@@ -2248,8 +2206,8 @@ function watchBoxes() {
   read();
 }
 
-/** The control panel folds down to its play button and time slider, from a tab on its top edge; it starts folded on a
- * phone (or as ?panel=closed / ?panel=open says). */
+/** Fold the control panel down to the play button and time slider. Starts folded on a phone, or as ?panel=closed /
+ * ?panel=open says. */
 function drawer() {
   const panel = $("panel");
   const tab = $<HTMLButtonElement>("drawer");
@@ -2265,11 +2223,9 @@ function drawer() {
   tab.addEventListener("click", () => fold(!panel.classList.contains("collapsed")));
 }
 
-/** On a phone or a tablet, a swipe in from the screen's edge goes back a page, and it's easy to do by accident in the
- * middle of a lesson. A page
- * can't turn the gesture off, so on a touch screen: a touch that starts at the edge, not on a control, doesn't start
- * it where the browser lets the page say so; and the page keeps a step of history of its own, so a back that happens
- * anyway lands on this page, which puts itself back. On a desktop, Back works as usual. */
+/** On touch screens, stop an accidental edge swipe from leaving the page mid-lesson. Edge touches that aren't on a
+ * control are cancelled where the browser allows it, and an extra history entry catches any Back that still happens.
+ * Back works as usual on a desktop. */
 function holdBack() {
   const touch = matchMedia("(pointer: coarse)").matches || (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent));
   if (!touch) return;
@@ -2297,12 +2253,11 @@ async function start() {
   drawer();
   watchBoxes();
   holdReadout();
-  // a live run the address asks for (?cond=live-crown&drift=0.5, as hereUrl writes it), or a baked one
+  // a live run named in the address (as hereUrl writes it), or a baked one
   const want = params.get("cond") ?? "asis";
   const liveWant = /^live-(edith|paradise|crown|made)$/.test(want) ? (want.slice(5) as LiveCase) : null;
-  // what the first view needs is asked for at once, side by side, while the graphics card starts (loading.ts shows it
-  // coming): the cases and the land's index first, then the run and the ground and forest round its site. Mount
-  // Rainier and the land round it (3.6 MB of the 4.3) come after those, and fill in when they come.
+  // Start all the first view's downloads together while the GPU starts. Mount Rainier and the far terrain (3.6 of the
+  // 4.3 MB) load after the first view.
   loader.expect(liveWant ? ["gpu", "cases", "live", "ground", "programs", "model", "build", "view"] : ["gpu", "cases", "run", "ground", "programs", "build", "view"]);
   loader.background("land");
   const manifestP = loadManifest();
@@ -2332,11 +2287,11 @@ async function start() {
   device.addEventListener("uncapturederror", (e) => logOnce("WebGPU", (e as GPUUncapturedErrorEvent).error.message));
   tester = new LoadTest(device, manifest.layers_max);
   terrain = new Terrain(device);
-  // the graphics programs compile while the land is still coming (the queue is done once they are)
+  // compile the shaders while the terrain is still downloading
   loader.begin("programs");
   renderer = new Renderer(device, $<HTMLCanvasElement>("view"), terrain, qualityTier());
   const compiled = renderer.ready().then(() => loader.end("programs"));
-  compiled.catch(() => undefined); // handled where it is awaited (a lost graphics card can fail it first)
+  compiled.catch(() => undefined); // handled where it is awaited (a lost GPU can fail it first)
   await terrain.load();
   labels = new Labels($("labels"));
   labels.show(showLabels);
@@ -2350,12 +2305,12 @@ async function start() {
   fillConditions();
   buildCard();
   await setCondition(found, params.has("hour") ? Number(params.get("hour")) : undefined);
-  // Mount Rainier and the land round it: in the first view if they have come by now, else filled in after it
+  // Mount Rainier and the far terrain: in the first view if they've arrived, else added after it
   if (loader.progress("land").done) await terrain.loadMountain();
   loader.end("build");
   await compiled;
   if (!params.has("hour") && !liveWant && run.cond.sin_slope > 0) {
-    // open two days before the first slab the model rates (a live run opens where the Case menu opens it)
+    // open two days before the first slab the model rates, or where the Case menu would for a live run
     let first = 0;
     while (first < lastStep() && run.at(first, "natural_min") > 90) first++;
     step = clampStep(first - 48);
@@ -2425,7 +2380,7 @@ async function start() {
       await runTest();
     },
     frames: () => frames,
-    // the block as this frame drew it (between two steps as the record plays), the step, and the eye
+    // the block as last drawn (including any in-between state), the step, and the eye
     block: () => ({ step, s: drawnBlock.s, H: drawnBlock.H, base: drawnBlock.base, above: drawnBlock.above, over: drawnBlock.over, nl: drawnBlock.nl, between: !!drawnBlock.dz, eye: pose ? [...pose.eye] : null }),
     labels: () => labels.state(),
     loading: () => loader.timeline(),
@@ -2435,7 +2390,7 @@ async function start() {
       playing = on;
       $("play").textContent = playing ? "Pause" : "Play";
     },
-    // the pointer at a point of the page (null: gone), as a mouse would put it
+    // put the pointer at a point of the page (null: take it away)
     point: (x: number | null, y = 0) => (pointer = x === null ? null : { x, y }),
     hovered: () => ({ hover, band: hoverBand, tag: hoverTag, layer: $("layer").textContent }),
     weakest: () => weakestLayer(Math.floor(step), resultsNow(Math.floor(step))),
@@ -2451,7 +2406,7 @@ async function start() {
     liveMade,
     liveParadiseCheck,
     liveCrownCheck,
-    // surface hoar placed by hand on the live runs (a teaching hook): mm of crystal size and a UTC time, or null
+    // place surface hoar by hand on the live runs: crystal size (mm) and UTC time, or null
     placeHoar: (mm: number | null, at?: string) => {
       placedHoar = mm && at ? { mm, at } : null;
       return setLive(liveCase);
@@ -2481,7 +2436,7 @@ async function start() {
   }
 }
 
-// ---------------------------------------------------------------- the course's hold on the page
+// ---------------------------------------------------------------- the course's CourseEngine
 
 function courseEngine(): CourseEngine {
   const layersAt = (s: number): CourseLayer[] => {
@@ -2500,8 +2455,7 @@ function courseEngine(): CourseEngine {
     setCase: async (id: string, hour: number, opts?: { made?: string; settings?: Record<string, number> }) => {
       let ok = true;
       if (id.startsWith("live-")) {
-        // a live run (a made-up winter, say) with the study's settings, a made-up winter's own (lesson 3's grow
-        // surface hoar), or the lesson's
+        // start a live run with the study's settings, a made-up winter's own, or the lesson's
         const which = id.slice(5) as LiveCase;
         let own: Record<string, number> = {};
         if (which === "made") {
@@ -2578,9 +2532,9 @@ function courseEngine(): CourseEngine {
     },
     kindName: (kind: number, cause: number) => runName(manifest, kind, cause),
     rate: (h: number, opts?: { angle?: number; extra?: number; line?: number }) => {
-      // the load test of its own on the GPU (the frame's tester keeps rating the hour on the screen into the buffer the
-      // snow is drawn from), one hour at a time: each layer's index under its own weight, from the surface down. With
-      // `angle`, the same layers on a slope that steep (Foehn's skier factor from bake_made.py's table)
+      // A second load test on the GPU, so lessons can read layer strengths without disturbing the one on screen.
+      // Returns each layer's index under its own weight, from the surface down. `angle` tilts the same layers, using
+      // Foehn's factor from bake_made.py.
       const p = rateChain.then(async () => {
         const s = Math.floor(clampStep(h));
         rater ??= new LoadTest(gpu, manifest.layers_max);
@@ -2601,7 +2555,7 @@ function courseEngine(): CourseEngine {
       return p;
     },
     test: async (kind: TestKind, seconds?: number) => {
-      // the research page's load test at the hour on the screen, its load grown over `seconds`
+      // the snow lab's load test at the current hour, its load growing over `seconds`
       if (test) resetTest();
       tLoad = seconds ?? T_LOAD;
       $<HTMLSelectElement>("load").value = kind;
@@ -2612,7 +2566,7 @@ function courseEngine(): CourseEngine {
       if (!test) return null;
       const s = Math.floor(step);
       const load = testLoad(performance.now() / 1000);
-      // the frame's own ratings with the load as it stands, once they are for this hour
+      // the ratings on screen with the current load, once they belong to this hour
       const results = latestStep === s ? latest.slice(0, latestCount).map((x) => ({ rated: x.rated, natural: x.natural, top: x.top, dz: x.dz })) : [];
       return { kind: test.kind, phase: test.phase, shown: load.shown, target: test.target, layer: test.layer, failDepth: test.failDepth, results };
     },
@@ -2632,12 +2586,10 @@ let rater: LoadTest | null = null;
 let raterRun: Run | null = null;
 let rateChain: Promise<unknown> = Promise.resolve();
 
-// ---------------------------------------------------------------- the graphics card lost
+// ---------------------------------------------------------------- GPU lost
 
-/** The graphics card lost: a driver reset, the GPU process crashing, a phone taking a background tab's graphics card
- * back, or the device destroyed. Every GPU job stops (the frame loop, the load test, live runs, all of which would
- * fail from now on) and the page goes quiet; a message offers a reload that comes back to the same case, hour and
- * view. While the page is still loading, the loading screen says so instead, with its "Try again". */
+/** The GPU was lost: a driver reset, a crash, or a phone reclaiming a background tab's GPU. Stop all GPU work and
+ * offer a reload that returns to the same case, hour and view. During loading, the loading screen says so instead. */
 function gpuLost(info: GPUDeviceLostInfo) {
   if (lostInfo) return;
   const wasPlaying = playing;
@@ -2650,8 +2602,7 @@ function gpuLost(info: GPUDeviceLostInfo) {
     return;
   }
   const url = hereUrl(wasPlaying);
-  // the Case and View menus' words inside a sentence ("As it happened" to "as it happened"; "2 °C colder air" as it is;
-  // none of them starts with a name)
+  // a menu entry's words for use mid-sentence ("As it happened" becomes "as it happened")
   const option = (id: string) => ($<HTMLSelectElement>(id).selectedOptions[0]?.textContent ?? "").replace(/^[A-Z](?=[a-z ])/, (c) => c.toLowerCase());
   const live = run.kase.id.startsWith("live-");
   const kase = live ? `${run.kase.name.replace(/, your settings$/, "").replace(/^The /, "the ")} run live with your settings` : `${SITE_NAMES[family(run.kase)] ?? run.kase.name}, ${option("cond")}`;
@@ -2662,8 +2613,8 @@ function gpuLost(info: GPUDeviceLostInfo) {
   again.focus();
 }
 
-/** The page's address for what is on the screen: the case (a live run with its settings), the hour, the view, the
- * camera, the labels and the report card, so a reload comes back to it. Other parameters (`q`, `fps`, ...) stay. */
+/** The address for the current case, settings, hour, view and camera, so a reload returns to it. Other parameters are
+ * kept. */
 function hereUrl(play: boolean): string {
   const q = new URLSearchParams(location.search);
   for (const k of ["cond", "hour", "mode", "yaw", "pitch", "dist", "play", "test", "card", "labels", "air", "snowfall", "facets", "pack", "calm", "drift", "winter", "made", "hoar", "hoar_at", "aspect", "wind", "grow"]) q.delete(k);
@@ -2697,7 +2648,7 @@ function hereUrl(play: boolean): string {
   return `${location.pathname}?${q}`;
 }
 
-/** A live run's settings from the address, as hereUrl writes them (each left out stays as the study runs it). */
+/** Live-run settings from the address, as hereUrl writes them. Anything missing keeps the study's value. */
 function liveFromAddress() {
   const num = (k: string, lo: number, hi: number, set: (v: number) => void) => {
     const v = Number(params.get(k));
@@ -2729,7 +2680,7 @@ function liveFromAddress() {
   }
 }
 
-/** The readout's line while Mount Rainier and the land round it are still coming after the first view. */
+/** Readout line shown while Mount Rainier is still loading. */
 function mountainLine(): string {
   if (!terrain || terrain.mountain) return "";
   if (mountainError) return `<span class="k">Mount Rainier and the land round it couldn't load (${mountainError}).</span>`;
@@ -2742,7 +2693,7 @@ function mountainLine(): string {
 }
 
 start().catch((e) => {
-  if (lostInfo) return; // the graphics card was lost while loading: the loading screen says so
+  if (lostInfo) return; // the GPU was lost while loading; the loading screen says so
   console.error(e);
   const msg = e instanceof Error ? e.message : String(e);
   loader.fail(msg);

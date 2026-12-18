@@ -1,11 +1,6 @@
-// Lesson 3, making a weak layer: the weather between two storms decides what the next storm buries. Four made-up
-// winters (live/bake_made.py: "week-cold", "week-calm", "week-rain", "week-sun") share a start, a storm and then quiet
-// days, and the storm after it; between them lies one week of real weather, the learner's pick from four weather
-// cards: cold and clear, clear calm nights, rain then a freeze, or warm sun. They run live with surface hoar grown as
-// the teaching rule grows it (the winters carry that setting). The learner says which week leaves the weakest snow,
-// runs the weeks one at a time from the same start, compares what each left, watches the next storm bury one, and
-// answers one check. Every number in the words is read from the block, and the weeks' weather from made.json; every
-// fact is on the claims sheet (course/claims.md) with its source.
+// Lesson 3: making a weak layer. Four winters that differ in one week of weather ("week-cold", "week-calm",
+// "week-rain", "week-sun"). The learner compares what each leaves on the surface, then buries it with the next storm.
+// Surface hoar grows here by the teaching rule.
 import { finishNav } from "./finish";
 import type { Lesson, LessonCtx, Mark } from "./course";
 import type { CourseLayer, Part } from "./diagram";
@@ -37,7 +32,7 @@ interface Span {
   bottom: number;
 }
 
-/** What the block holds at an hour, as the lesson talks about it. */
+/** What the block holds at an hour. */
 interface Got {
   depthCm: number;
   hoarMm: number; // surface hoar on the surface: its crystals' size (mm), 0 if none
@@ -48,7 +43,7 @@ interface Got {
   wet: Span | null; // the wet snow, all of it
 }
 
-/** A week once run: what it left at its last noon (and the hoar at each noon), and the block after the next storm. */
+/** Results of a week: its surface at the last noon (and the hoar at each noon), and the block after the next storm. */
 interface Tried {
   end: Got;
   nightly: number[];
@@ -65,8 +60,7 @@ const cm = (m: number) => Math.round(m * 100);
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const an = (s: string) => (/^[aeiou]/i.test(s) ? `An ${s}` : `A ${s}`);
 
-/** The lesson's hours in a week's winter: the start (the last noon before the week), the week's last noon, and the
- * noon after the storm that follows it. */
+/** Hours used: the last noon before the week, its last noon, and the noon after the next storm. */
 function hoursOf(ctx: LessonCtx, key: Key) {
   const w = ctx.engine.made(WINTER[key]);
   if (!w?.week) return null;
@@ -98,7 +92,7 @@ function factLine(ctx: LessonCtx, key: Key): string {
   return `${h.days} days of sunshine, the air up to ${degq(tmax)}`;
 }
 
-/** The block at an hour, as the lesson talks about it. */
+/** Read the block at an hour. */
 function got(ctx: LessonCtx, h: number): Got {
   const L = ctx.engine.layers(h).filter((l) => l.kind !== 6);
   const span = (ls: CourseLayer[]): Span | null =>
@@ -132,7 +126,7 @@ function got(ctx: LessonCtx, h: number): Got {
   };
 }
 
-/** The new snow on top at hour h: the layers laid since `since` (new, settled or wind-packed), from the surface down. */
+/** New snow on top at hour h: layers laid since `since`, from the surface down. */
 function newSnowCm(ctx: LessonCtx, h: number, since: number): number {
   let d = 0;
   for (const l of ctx.engine.layers(h)) {
@@ -142,11 +136,10 @@ function newSnowCm(ctx: LessonCtx, h: number, since: number): number {
   return d * 100;
 }
 
-/** The week's own mark on the block: facets in the cold, hoar on calm nights, a crust from rain or sun. */
+/** The layer the week made: facets, surface hoar or a crust. */
 const mainOf = (key: Key | null) => (key === "cold" ? "facets" : key === "calm" ? "hoar" : key ? "crust" : "");
 
-/** The block's surface and what the week made, marked on its edge and bracketed in the diagram; the week's own thing
- * outlined. */
+/** Mark the surface and the week's layer on the block and diagram. */
 function show(ctx: LessonCtx, key: Key | null) {
   const h = Math.floor(ctx.engine.hour());
   const g = got(ctx, h);
@@ -179,7 +172,7 @@ function show(ctx: LessonCtx, key: Key | null) {
   ctx.engine.highlight(on ? [on.top, Math.max(on.bottom, on.top + 0.01)] : null);
 }
 
-/** What a week left, in words, from what it measured. */
+/** Describe what a week left. */
 function leftWords(key: Key, t: Tried): string {
   const g = t.end;
   const f0 = g.facets[0];
@@ -205,7 +198,7 @@ function leftWords(key: Key, t: Tried): string {
   return `<b>${an(c.name)}.</b> Each day the sun melted the surface, and each clear night froze it again: ${cmq(c.cm)} of crust has built up${wetTop ? ", and at noon the sun is melting its top again" : ""}.`;
 }
 
-/** Whether what a week left is a weak layer, in a few words. */
+/** Say whether what a week left is a weak layer. */
 function verdict(key: Key, t: Tried): { weak: boolean; words: string } {
   const g = t.end;
   if (key === "cold" && g.facetsCm) return { weak: true, words: `facets, ${cmq(g.facetsCm)}` };
@@ -214,8 +207,7 @@ function verdict(key: Key, t: Tried): { weak: boolean; words: string } {
   return { weak: false, words: "settled snow" };
 }
 
-/** The block after the next storm, in words: where the week's surface went, and the new snow on it (all the snow
- * above it now). */
+/** Describe the block after the next storm: where the week's surface is now, and how much snow lies on it. */
 function buriedWords(key: Key, t: Tried): string {
   const a = t.after;
   if (key === "cold") {
@@ -243,7 +235,7 @@ function measure(ctx: LessonCtx, key: Key): Tried | null {
 const nav = (next = "Next", disabled = false) =>
   `<div class="c-nav"><button type="button" class="c-link" data-act="back">‹ Back</button><button type="button" class="c-primary" data-act="next" ${disabled ? "disabled" : ""}>${next} ›</button></div>`;
 
-/** Put a week's winter on the block (it runs on the GPU if it isn't already) at an hour. */
+/** Show a week's winter at an hour, running it on the GPU if needed. */
 async function useWeek(ctx: LessonCtx, key: Key, hour: (h: NonNullable<ReturnType<typeof hoursOf>>) => number): Promise<boolean> {
   const h = hoursOf(ctx, key);
   if (!h) return false;
@@ -435,7 +427,8 @@ export const lesson3: Lesson = {
           show(ctx, k);
           draw(k, done);
         };
-        // the week last run, or any tried; none (the lesson resumed here): the calm nights, run unseen first
+        // the last week run, or any week tried. If none (the lesson was resumed here), run the calm nights unseen
+        // first
         const k = current && tried.has(current) ? current : (KEYS.find((x) => tried.has(x)) ?? null);
         if (k) void bury(k);
         else {

@@ -1,22 +1,21 @@
-// The study's layered snow column (sim/column.py) on the GPU: one invocation runs one column, hour by hour.
+// The study's layered snow column (sim/column.py) ported to the GPU in single precision. One invocation runs one
+// column, hour by hour. The equations and coefficients are the study's.
 //
-// This is column.step() line for line, in single precision: what arrives (snow, rain, wind-moved snow), albedo, the
-// surface energy balance and the heat flow through the layers solved together, melt, vapour, water draining and
-// refreezing, settling, wind packing, changes of kind, merging layers, and the strength of each layer against its load
-// (the natural and skier indices), with the release of a slab whose natural index falls under its threshold. Every
-// equation and coefficient is the study's; nothing here is fitted or simplified. The hour's weather comes baked from
-// the CPU (live/bake_live.py), exactly as layers.trace hands it to column.step. Times are hours from the start of
-// the run (born, dep and the last snowfall's hour too), so they stay small in single precision.
+// Each hour: new snow, rain and wind-moved snow; albedo; surface energy balance and heat flow; melt, draining and
+// refreezing; settling; wind packing; changes of kind; merging layers; each layer's strength against its load; slab
+// release.
 //
-// Surface hoar (9 December 2026): column.py's hoar rule, line for line too. The model grows it only with the hoar
-// switch (P 41) on, which the page leaves off; a layer placed by hand (P 49 and 50, the page's teaching hook) is carried
-// as hoar. Snow held back on hoar until 2 cm has gathered sits in sv[9].
+// Times are hours from the start of the run, so they stay accurate in single precision. The weather comes from
+// live/bake_live.py. Surface hoar grows only when P 41 is on; P 49 and 50 place a layer by hand. Snow landing on hoar
+// is held in sv[9] until 2 cm has gathered.
 //
-// Buffers: S holds each column's state ([n, sv[0..9], pad to 16, then ten fields of NL layers each]); Fo the hours'
-// weather, with the transport model's wind-moved snow in full; Pm each column's settings (column.PARAMS, then at 63
-// the share of the wind-moved snow it gets, 64 numbers apiece); O each hour's diagnostics (column.NOUT); LAY the
-// stack, from the surface down to the first base layer, for the columns that are drawn, every snapEvery hours from
-// snapOffset, as the renderer reads it (thickness, ice, water, temperature, age, kind + 8 * cause).
+// Buffers:
+//   S: each column's state: [n, sv[0..9], padding to 16, then ten fields of NL layers]
+//   Fo: the hourly weather, with all of the wind-moved snow
+//   Pm: 64 settings per column: column.PARAMS, then the share of wind-moved snow at 63
+//   O: hourly diagnostics (column.NOUT)
+//   LAY: stacks for drawing, every snapEvery hours from snapOffset, from the surface down to the first base layer:
+//   thickness, ice, water, temperature, age, kind + 8 * cause
 
 const NL: u32 = 96u;
 const STRIDE: u32 = 976u; // 16 + 10 * NL
@@ -76,7 +75,7 @@ struct RunInfo {
   snapOffset: u32,// from this hour
   nsnap: u32,     // stacks kept per drawn column
   svf: f32,       // the site's sky view (for the sun on a slope turned another way)
-  faces: f32,     // the way the site's slope faces (deg from north), for the wind rule when the slope keeps its own
+  faces: f32,     // the site's own aspect (degrees from north), for the wind rule
   hasExt: u32,    // 1 when Fx holds the hours' sun positions, light and wind direction (live/teach.py's EXT)
   pad0: u32,
 };
@@ -190,7 +189,7 @@ struct Atm {
   lwn: f32,
 };
 
-// the net flux from the air and sky into a surface at ts (W/m2), its slope in ts, and its parts
+// net flux into a surface at ts (W/m2), its derivative in ts, and its parts
 fn atm(ts: f32, t_air: f32, u: f32, rho_a: f32, chn: f32, cdn: f32, q_a: f32, p_air: f32, sw_net: f32, lw: f32, rain_heat: f32, z0: f32, ri_max: f32, latent: f32) -> Atm {
   let tsk = ts + 273.15;
   var ri = GRAV * Z_REF * (t_air - ts) / ((t_air + 273.15) * u * u);
@@ -245,7 +244,7 @@ fn shiftDown(from_: u32, n: u32) {
   }
 }
 
-// merge layer j into layer j-1 (the one below it) and close the gap; returns the new count
+// merge layer j into layer j-1 below it; returns the new count
 fn mergeDown(n: u32, j: u32, keepUpper: bool) -> u32 {
   let a = j - 1u;
   let b = j;
@@ -274,7 +273,7 @@ fn mergeDown(n: u32, j: u32, keepUpper: bool) -> u32 {
   return n - 1u;
 }
 
-// merge layers that no longer need to be told apart, and keep the count under the cap
+// merge similar layers and keep the count under the cap
 fn tidy(n0: u32, now: f32) -> u32 {
   var n = n0;
   let top_max = P(13u);
@@ -296,7 +295,7 @@ fn tidy(n0: u32, now: f32) -> u32 {
     svs(7u, sv(7u) + g(F_ICE, 0u) + g(F_LIQ, 0u));
     n = 0u;
   }
-  // snow older than a year and a bit joins the base (its mass leaves the seasonal pack)
+  // snow older than about a year joins the base
   var nb = 0u;
   loop {
     if (!(nb < n && kindOf(nb) == BASE)) {
@@ -316,7 +315,7 @@ fn tidy(n0: u32, now: f32) -> u32 {
       n -= 1u;
     }
   }
-  // buried neighbours of one kind: a layer may grow to a share of what lies on it
+  // neighbours of one kind can merge up to a share of the snow above them
   var above = 0.0;
   j = i32(n) - 1;
   loop {
@@ -391,7 +390,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
   out[30] = 99.0;
   out[31] = 99.0;
 
-  // 1. what arrives (snow held back on surface hoar whose hoar has gone is laid now)
+  // 1. arriving snow (snow held back on surface hoar that has since gone is laid now)
   var falls = snow;
   if (sv(9u) > 0.0 && !(n > 1u && kindOf(n - 1u) == HOAR)) {
     falls += sv(9u);
@@ -438,7 +437,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
         gain += sv(9u);
         svs(9u, 0.0);
         if (g(F_ICE, n - 1u) < P(46u) / 1000.0 * P(47u)) {
-          // crystals too small to be kept as a layer once buried: the hoar joins the snow beneath it, first
+          // hoar crystals too small to keep as a layer join the snow beneath
           s(F_KIND, n - 1u, g(F_KIND, n - 2u));
           s(F_CAUSE, n - 1u, g(F_CAUSE, n - 2u));
           n = mergeDown(n, n - 1u, false);
@@ -457,7 +456,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
         kd = WIND;
       }
       let t_new = select(0.0, t_air, t_air < 0.0);
-      // how far from round the falling grains are: 1 - sphericity, which Crocus sets from the wind
+      // 1 - sphericity of the falling grains, set from the wind as in Crocus
       let sph = 0.08 * wind + 0.38;
       var sc = sph;
       if (sph < 0.5) {
@@ -507,7 +506,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
   svs(0u, alim + (sv(0u) - alim) * exp(-rt));
   let albedo = sv(0u);
 
-  // 3. energy: the surface balance and the heat flow through the layers, solved together (see column.py)
+  // 3. energy: the surface balance and heat flow, solved together (see column.py)
   for (var j = 0u; j < n; j++) {
     let i = n - 1u - j;
     if (g(F_LIQ, i) > 0.0 && g(F_TEM, i) < 0.0) {
@@ -653,7 +652,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
       t_new += resid / W(5u, jr);
     }
     if (W(7u, j) == 2.0) {
-      // the layer froze right through; if the solve leaves it above 0 C, that heat is water that stayed liquid
+      // the layer froze through; any heat left above 0 C stays as liquid water
       var keep = 0.0;
       if (t_new > 0.0) {
         keep = W(5u, j) * t_new / L_F;
@@ -712,7 +711,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
   out[24] = e_mass;
   out[25] = rain;
   if (n > 1u && kindOf(n - 1u) == HOAR && wind > P(42u)) {
-    // wind above the threshold breaks surface hoar on the surface and mixes it into the snow beneath
+    // wind above the threshold breaks surface hoar and mixes it into the snow beneath
     s(F_KIND, n - 1u, g(F_KIND, n - 2u));
     s(F_CAUSE, n - 1u, g(F_CAUSE, n - 2u));
     n = mergeDown(n, n - 1u, false);
@@ -768,9 +767,9 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
   }
   if (e_mass > 0.0 && n > 0u && kindOf(n - 1u) != BASE) {
     if (P(41u) > 0.0 && wind <= P(42u) && rh <= P(44u) && t_air < P(45u) && ts < 0.0 && g(F_LIQ, n - 1u) <= 0.0) {
-      // frost on a dry, frozen surface in light wind, under air neither saturated nor warm, grows surface hoar
+      // frost on a dry, frozen surface grows surface hoar in light wind, if the air is neither saturated nor warm
       if (P(52u) != 1.0) {
-        // the teaching gain on the frost that grows hoar (1 in the study); the vapour balance and the diagnostic take it too
+        // frost gain for teaching (1 in the study), also applied to the vapour balance and the diagnostic
         let extra = e_mass * (P(52u) - 1.0);
         e_mass += extra;
         svs(5u, sv(5u) + extra);
@@ -788,7 +787,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
     }
   }
   if (P(49u) > 0.0 && now == P(50u) && n > 0u && kindOf(n - 1u) != BASE) {
-    // a teaching hook, not physics: surface hoar of P(49) mm crystals placed by hand at hour P(50), tagged 4
+    // place surface hoar of P(49) mm crystals by hand at hour P(50), tagged 4
     let m_p = P(49u) / 1000.0 * P(47u);
     if (kindOf(n - 1u) == HOAR) {
       s(F_ICE, n - 1u, g(F_ICE, n - 1u) + m_p);
@@ -875,7 +874,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
     ii -= 1;
   }
   if (P(33u) > 0.0 && P(27u) > 0.0) {
-    // wind packs dry snow at the surface towards 350 kg/m3 (Vionnet and others 2012, with CLM5's mobility index)
+    // wind packs dry surface snow towards 350 kg/m3 (Vionnet and others 2012, with CLM5's mobility index)
     var zp = 0.0;
     ii = i32(n) - 1;
     loop {
@@ -945,7 +944,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
       continue;
     }
     if (k == HOAR) {
-      continue; // surface hoar keeps its kind, on the surface or buried; only water (above) turns it into something else
+      continue; // surface hoar keeps its kind until water changes it
     }
     // temperature gradient across the layer, from its neighbours
     var t_up: f32;
@@ -964,7 +963,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
       tg = abs(t_up - g(F_TEM, i)) / max(d_up, 1e-3);
     }
     let rho = g(F_ICE, i) / max(g(F_DZ, i), 1e-9);
-    // kin runs from 0 (round) to 1 (faceted): it grows under a gradient at Crocus's rate and falls back slowly without one
+    // kin: 0 round to 1 faceted. It grows under a gradient at Crocus's rate and falls back slowly without one
     var kin = g(F_KIN, i);
     if (P(17u) > 0.0 && tg > P(16u) && rho < 350.0) {
       kin += 2.0e8 * exp(-6000.0 / (g(F_TEM, i) + 273.15)) * pow(tg, 0.4) / 24.0;
@@ -1231,15 +1230,13 @@ fn snapshot(c: u32, h: u32, now: f32) {
   }
 }
 
-// ---------------------------------------------------------------- teaching rules (live/teach.py, line for line)
-// They stand in for what the study's model can't produce yet. Each runs where the hour's forcing is made, as the
-// study makes its forcing outside column.step; with their settings at the defaults nothing here runs.
+// ---------------------------------------------------------------- teaching rules (live/teach.py)
+// Stand-ins for what the study's model can't do yet. Off at the default settings.
 const EXT: u32 = 16u;
 const ALBEDO_TERRAIN: f32 = 0.6;
 
-// teach.slope_sw: the hour's mean shortwave on a slope of the run's angle facing `aspect` degrees from north, from the
-// hour's two sun positions (beam where the sun is above the site's horizon and in front of the slope, diffuse by the
-// site's sky view, and light reflected from the terrain round it)
+// teach.slope_sw: mean shortwave on a slope facing `aspect` degrees from north: direct sun above the site's horizon,
+// sky light, and light reflected from the terrain
 fn slopeSw(h: u32, aspect: f32, sin_s: f32, cos_s: f32) -> f32 {
   let a = aspect * PI / 180.0;
   let nx = sin_s * sin(a);
@@ -1276,9 +1273,7 @@ fn fetchFactor(F: f32) -> f32 {
   return 1.0 + (500.0 / (3.0 * F)) * (exp(-3.0 * F / 500.0) - 1.0);
 }
 
-// teach.drift_hour: kg per m2 of slope the wind lays on (+) or strips from (-) the slope this hour, from the column
-// as it stands before the hour (its surface stands for the windward slope's), the wind's speed and direction, and the
-// way the slope faces
+// teach.drift_hour: kg/m2 of snow the wind lays on (+) or strips from (-) the slope this hour
 fn windDrift(h: u32, now: f32, ta: f32, u10: f32) -> f32 {
   let n = u32(round(S[base]));
   if (n == 0u || u10 < P(54u)) {

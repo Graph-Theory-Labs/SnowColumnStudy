@@ -1,5 +1,5 @@
-// The last pass: the scene's linear light to the screen, through the exposure sky.wgsl set and an ACES curve, with a
-// light FXAA (the far land is traced per pixel, without multisampling) and a faint dither against banding.
+// Final pass: the exposure from sky.wgsl, an ACES curve, a light FXAA (the ray-traced terrain has no multisampling)
+// and a faint dither against banding.
 
 struct Light {
   sun: vec4f,

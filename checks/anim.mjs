@@ -1,18 +1,11 @@
-// Frames of the load test and of a natural release, and the frame's GPU time, for judging the realistic view.
-//   node checks/anim.mjs out-dir
-import { spawn } from "node:child_process";
+// Screenshots through the load test and a natural release, plus GPU frame time.
+//   node checks/anim.mjs <out-dir>
 import { mkdirSync } from "node:fs";
-import { chromium } from "playwright";
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
-const here = new URL("..", import.meta.url).pathname;
+import { launch, serve } from "./browser.mjs";
 const [out] = process.argv.slice(2);
 mkdirSync(out, { recursive: true });
-const server = spawn("python3", ["-m", "http.server", "5213", "--bind", "127.0.0.1", "--directory", `${here}dist`], { stdio: "ignore" });
-const base = "http://127.0.0.1:5213/";
-for (let i = 0; i < 50; i++) { try { if ((await fetch(base)).ok) break; } catch {} await new Promise((r) => setTimeout(r, 100)); }
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const base = await serve(5213);
+const browser = await launch();
 let bad = 0;
 async function open(q, mobile = false) {
   const page = await browser.newPage({ viewport: mobile ? { width: 402, height: 874 } : { width: 1440, height: 900 }, deviceScaleFactor: mobile ? 3 : 1, isMobile: mobile, hasTouch: mobile });
@@ -37,7 +30,7 @@ for (const kind of ["weight", "skier"]) {
   await page.screenshot({ path: `${out}/phone.png` });
   await page.close();
 }
-// the GPU's time for a frame: frames drawn back to back with the main loop's own work, at 1440 x 900
+// GPU time per frame: frames drawn back to back at 1440 x 900
 {
   const page = await open(`?cond=paradise-2011&hour=231&mode=0&play=0`);
   await page.waitForTimeout(500);
@@ -46,5 +39,4 @@ for (const kind of ["weight", "skier"]) {
   await page.close();
 }
 await browser.close();
-server.kill();
 process.exit(bad ? 1 : 0);

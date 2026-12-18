@@ -1,27 +1,20 @@
-// The course (?learn) on the test page, walked through headless on the GPU: the course map, then lessons 1 to 14, the
-// last ten each straight on from the one before by its Next lesson button, from their openings to their checks; then
-// the units switch, the top bar on phones and an iPad, and the glossary. Screenshots go in checks/out-learn/ to look
-// at. Fails on a console error, a step that doesn't come, a part or a week's layer that doesn't show on the block,
-// progress that isn't kept, a top-bar button that runs off the screen or lies under something, a glossary that
-// doesn't open, list, follow the units or close as it should, or a linked word that's out of place or doesn't open
-// the glossary at its entry.
-//   node checks/learn.mjs [base url]
-import { chromium } from "playwright";
+// Walks the whole course: the map, every lesson from start to check, the final challenge, the units switch, the top
+// bar at phone and tablet widths, and the glossary. Fails on any console error, missing step or wrong result. Saves
+// screenshots to checks/out-learn/.
+//   node checks/learn.mjs [url]
 import { mkdirSync } from "node:fs";
+import { launch, serve } from "./browser.mjs";
 
-const BASE = process.argv[2] ?? "http://127.0.0.1:5199/snowblock/";
+const BASE = process.argv[2] ?? (await serve(5217));
 const OUT = new URL("./out-learn/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
-const GPU_ARGS = ["--enable-unsafe-webgpu", "--enable-features=Vulkan,WebGPU,VulkanFromANGLE,DefaultANGLEVulkan",
-  "--use-vulkan=native", "--use-angle=vulkan", "--use-webgpu-adapter=default", "--ignore-gpu-blocklist",
-  "--disable-vulkan-surface", "--no-sandbox", "--disable-gpu-sandbox"];
 let failures = 0;
 const fail = (msg) => { failures++; console.log(`FAIL ${msg}`); };
 const ok = (msg) => console.log(`ok   ${msg}`);
 
-const browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ["--enable-unsafe-swiftshader"], args: GPU_ARGS });
+const browser = await launch();
 
-// every page opens on metric units (the words below are matched in them) unless the query names its own
+// open pages in metric, which the text matched below expects, unless the query says otherwise
 async function open(vp, q, mobile = false) {
   if (!/[?&]units=/.test(q)) q += "&units=metric";
   const page = await browser.newPage({ viewport: vp, deviceScaleFactor: mobile ? 3 : 1, isMobile: mobile, hasTouch: mobile });
@@ -34,8 +27,7 @@ async function open(vp, q, mobile = false) {
 }
 const st = (page) => page.evaluate(() => window.__course.state());
 
-// The final challenge, as a learner takes it: the made-up forecast (two problems, no danger level named), the three
-// slopes (the right answers, then the test, its words read from the block), the signs on the way up, and its ending.
+// The final challenge: the forecast, the three slopes with their tests, the signs on the way up, and the ending.
 async function finalChallenge(page, mobile) {
   const name = mobile ? "phone" : "desktop";
   const press = (sel) => (mobile ? page.tap(sel, { timeout: 5000 }) : page.click(sel, { timeout: 5000 }));
@@ -73,7 +65,7 @@ async function finalChallenge(page, mobile) {
     await shot(page, `49-final-${rail.toLowerCase()}-${name}`);
     await press(".c-card [data-act=next]");
   }
-  // the way up: what the slopes tell the signs (each held its own weight; no avalanches of their own)
+  // the way up: each slope held its own weight, with no natural avalanches
   await page.waitForSelector(".c-card [data-sign]", { timeout: 20000 });
   for (const k of ["drifts", "cracks", "whumpfs"]) await press(`.c-card [data-sign=${k}]`);
   await press(".c-card [data-check]");
@@ -99,15 +91,14 @@ async function finalChallenge(page, mobile) {
     else ok(`each slope holds its own weight that morning (${held.map((v) => v.toFixed(2)).join(", ")}): no avalanches of their own`);
   }
 }
-// what lies over a top-bar button's middle, if not the button itself ("" when the button is on top and on the screen)
+// what covers the middle of a top-bar button ("" if nothing does and it's on screen)
 const covered = (page, sel) => page.$eval(sel, (b) => {
   const r = b.getBoundingClientRect();
   if (r.left < 0 || r.right > innerWidth) return `off the screen (${Math.round(r.left)} to ${Math.round(r.right)} of ${innerWidth})`;
   const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
   return b.contains(e) ? "" : `under ${e ? `${e.tagName.toLowerCase()}.${e.className}` : "nothing"}`;
 });
-// on the course map the units switch is on top, at rest and with the map scrolled under the bar, and a click (a tap on
-// a phone) switches the units and keeps them
+// on the map, the units switch stays on top while scrolling, and a click or tap switches and saves the units
 async function mapSwitch(page, name, tap = false) {
   await page.evaluate(() => window.__course.map());
   await page.waitForTimeout(500);
@@ -301,7 +292,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   s = await st(page);
   if (!(s.saved.done ?? []).includes(3)) fail(`lesson 3 not kept as done: ${JSON.stringify(s.saved)}`); else ok("lesson 3 kept as done");
 
-  // lesson 4: lesson 1's facets buried by two storms, then ten days on, rated on the GPU at each noon
+  // lesson 4: the facets buried by two storms, then rated at each noon for ten days
   await page.click(".c-lc[data-lesson='4']");
   await page.waitForTimeout(2500);
   s = await st(page);
@@ -348,7 +339,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   s = await st(page);
   if (!(s.saved.done ?? []).includes(4)) fail(`lesson 4 not kept as done: ${JSON.stringify(s.saved)}`); else ok("lesson 4 kept as done");
 
-  // lesson 5: weight on top of lesson 4's block the day after the storms, then four days later
+  // lesson 5: the weight test the day after the storms, then four days later
   await page.click(".c-lc[data-lesson='5']");
   await page.waitForTimeout(2500);
   s = await st(page);
@@ -538,8 +529,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   await finalChallenge(page, true);
   await page.close();
 }
-// ---- a slope asked for while another winter is still running: the engine queues it, and the slope waits for its own
-// winter before reading the block (it once could read the one before)
+// ---- a slope requested while another winter is running must wait for its own winter before reading the block
 {
   const page = await open({ width: 1440, height: 900 }, "?learn&lesson=final&step=1&sound=0");
   await page.waitForFunction(() => { const b = document.querySelector(".c-card [data-go]"); return b && !/Running|Reading/.test(b.textContent); }, null, { timeout: 90000 });
@@ -555,7 +545,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   }
   await page.close();
 }
-// ---- the page opens on the course with nothing in its address, and the course's lab link opens the snow lab
+// ---- with nothing in the address the page opens on the course, and its lab link opens the snow lab
 {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.on("pageerror", (e) => fail(`pageerror: ${String(e).slice(0, 300)}`));
@@ -573,8 +563,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   }
   await page.close();
 }
-// ---- Back: on a phone (a swipe from the screen's edge, say) it stays on the page, and a button at the edge still works;
-// on a desktop it leaves as usual
+// ---- Back stays on the page on a phone and leaves as usual on a desktop; a button at the screen's edge still works
 for (const [name, opts] of [["phone", { viewport: { width: 393, height: 852 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 }], ["desktop", { viewport: { width: 1440, height: 900 } }]]) {
   const ctx = await browser.newContext(opts);
   const page = await ctx.newPage();
@@ -598,8 +587,7 @@ for (const [name, opts] of [["phone", { viewport: { width: 393, height: 852 }, i
   else ok(`${name}: Back ${name === "phone" ? "stays on the page" : "leaves the page, as usual"}${edge}`);
   await ctx.close();
 }
-// ---- lesson 1's flight in on a phone, framed from far off: the eye stays above the land all the way (it once flew
-// through a ridge)
+// ---- lesson 1's opening flight on a phone: the eye stays above the terrain
 {
   const page = await open({ width: 393, height: 852 }, "?learn&sound=0", true);
   await page.evaluate(() => localStorage.removeItem("snowcourse.v1"));
@@ -662,7 +650,7 @@ for (const [name, opts] of [["phone", { viewport: { width: 393, height: 852 }, i
   await shot(page, "29-phone-l5-gave");
   await page.close();
 }
-// ---- the units switch: lesson 7 in US units and back, then kept in the browser for lesson 6's chart
+// ---- units: lesson 7 switched to US and back, then the saved choice in lesson 6's chart
 {
   const page = await open({ width: 1440, height: 900 }, "?learn&lesson=7&step=3&sound=0");
   const text = async () => ((await page.textContent(".c-card")) ?? "").replace(/\s+/g, " ");
@@ -685,7 +673,7 @@ for (const [name, opts] of [["phone", { viewport: { width: 393, height: 852 }, i
   else if ((await page.getAttribute("[data-units=us]", "aria-pressed")) !== "true") fail("the US button should show pressed");
   else ok(`US units: ${(u.match(/Standing on skis[^W]*/) ?? [""])[0].trim()} · mark ${tg}`);
   await shot(page, "42-units-us-l7");
-  // kept in the browser: lesson 6 opened again with no units asked for comes up in US units, its chart's scale too
+  // the saved choice: lesson 6 reopens in US units, chart scale included
   await page.goto(BASE + "?learn&lesson=6&step=2&sound=0", { waitUntil: "load" });
   await page.waitForFunction(() => !document.body.classList.contains("loading") && window.__course, null, { timeout: 90000 });
   await page.waitForFunction(() => !!document.querySelector("[data-chart]"), null, { timeout: 60000 });
@@ -702,13 +690,12 @@ for (const [name, opts] of [["phone", { viewport: { width: 393, height: 852 }, i
   const chartB = await page.$eval("[data-chart] svg", (s) => [...s.querySelectorAll("text")].map((t) => t.textContent).join(" "));
   if (!/At \d+° it took [\d,]+ kg\/m²/.test(b6) || !/kg\/m²/.test(chartB) || /lb\//.test(b6 + chartB)) fail(`lesson 6 back on metric: ${b6.slice(0, 300)}`);
   else ok("back on metric, the chart's scale too");
-  // the switch works on the course map as well (the map once lay over it, so taps there did nothing)
+  // the switch also works on the course map
   await mapSwitch(page, "1440×900");
   await page.close();
 }
-// ---- the top bar on one line in every lesson, on an iPhone 16, a small phone and an iPad mini in portrait: the
-// Glossary button, the switch and the Map button on the screen and on top; then the switch on the map, tapped on the
-// phones
+// ---- the top bar stays on one line in every lesson on an iPhone 16, a small phone and an iPad mini, with its
+// buttons visible and usable
 for (const [w, h, mobile] of [[393, 852, true], [375, 667, true], [744, 1133, false]]) {
   const page = await open({ width: w, height: h }, "?learn&lesson=1&sound=0", mobile);
   const bad = [];
@@ -737,8 +724,7 @@ for (const [w, h, mobile] of [[393, 852, true], [375, 667, true], [744, 1133, fa
   await page.close();
 }
 
-// ---- the glossary: opens over a lesson with that lesson's words first, scrolls, follows the units switch, closes by
-// its button, Escape and a tap outside; on the course map it lists every word; it names no danger level (lesson 12 alone does)
+// ---- the glossary: the lesson's words first, scrolling, units, closing; every word on the map; no danger levels
 for (const [w, h, mobile] of [[1440, 900, false], [393, 852, true]]) {
   const name = `${w}×${h}`;
   const page = await open({ width: w, height: h }, "?learn&lesson=8&step=1&sound=0", mobile);
@@ -768,7 +754,7 @@ for (const [w, h, mobile] of [[1440, 900, false], [393, 852, true]]) {
   g = await read();
   if (!(await isOpen()) || !/A foot or more of new snow in a day/.test(g.loading)) fail(`${name}: in US units the open glossary should say a foot: ${g.loading}`);
   await page.evaluate(() => window.__course.units("metric"));
-  // closing: its button, Escape, a tap outside (below it, on the lesson's card on a phone, on the block on a desktop)
+  // closing: its button, Escape, or a tap outside
   await press(".c-gloss-x");
   await page.waitForTimeout(200);
   const byX = !(await isOpen());
@@ -796,9 +782,8 @@ for (const [w, h, mobile] of [[1440, 900, false], [393, 852, true]]) {
   await page.close();
 }
 
-// ---- the words linked in the cards: on every step's card, each link goes to an entry and sits in the lesson's own
-// text (not a title, label, answer, button or quantity); a tap opens the glossary at that entry, marked, at the top;
-// another word while it's open moves it there; the Glossary button opens it at the top, unmarked
+// ---- linked words: each links to an entry, only in the lesson's own text (not titles, labels, buttons or
+// quantities). A tap opens the entry, another word moves to its own, and the Glossary button opens at the top
 {
   const page = await open({ width: 1440, height: 900 }, "?learn&lesson=1&sound=0");
   let links = 0;

@@ -1,21 +1,20 @@
-"""The terrain round each site, for the realistic view, stored smaller and cut. The surfaces are v0's: the Mt. Rainier
-Avalanche Simulator's, another demo of the study.
+"""Cut and compress the terrain and forest round each site, from the Mt. Rainier Avalanche Simulator's data ("v0"
+below).
 
-Writes public/data/terrain/ (for each baked case's place, and the made-up winters' slope from live/made.json):
-  overview.bin.gz     Mount Rainier at 20 m (v0's), in the planar coding below, in steps of OV_STEP;
-  far.bin.gz          the land beyond at 180 m (v0's), planar, in whole metres (as v0 has it: nothing lost);
-  landcover.bin.gz    the canopy cover and tree height on the overview's grid, copied as it is (v0's two uint8 planes);
-  forest-<case>.bin.gz  the same two planes cut to the square round the case's site: the first view needs only these;
-  near-<case>.bin.gz  the 10 m surface in a square of NEAR cells round the case's site, planar, in steps of NEAR_STEP;
-  terrain.json        the grid, the codings and, for each case, its site's cell and its squares' corners.
+    python -I web/snowblock/terrain/bake_terrain.py
 
-The planar coding (8 December 2026, for the page's loading): heights as whole steps above the grid's lowest, each
-stored as its remainder against a plane through its west, north and north-west neighbours, zigzagged (0, -1, 1, -2...
-as 0, 1, 2, 3...) and split into byte planes (all the low bytes, then the next...), then gzip. A smooth surface leaves
-small remainders, which gzip packs tightly: v0's overview in the same 0.1 m steps was 2.48 MB as wrapped uint16
-remainders and is 1.92 MB so; the near squares were float32 (0.59 MB each) and are 0.29 MB in 1 cm steps.
+Run from the avalanche study's root (see "Rebuilding the data" in the README). Writes to public/data/terrain/:
 
-Run from the avalanche study's root, in its Python environment:  python -I web/snowblock/terrain/bake_terrain.py
+  overview.bin.gz       Mount Rainier at 20 m
+  far.bin.gz            the terrain beyond at 180 m
+  landcover.bin.gz      canopy cover and tree height on the overview's grid
+  forest-<case>.bin.gz  the same, cut to the square round a site
+  near-<case>.bin.gz    the 10 m surface in a square of NEAR cells round a site
+  terrain.json          the grids, codings and site positions
+
+Planar coding: heights as whole steps above the lowest, each stored as its difference from a plane through its
+west, north and north-west neighbours, zigzag-encoded (0, -1, 1, -2 as 0, 1, 2, 3), split into byte planes and
+gzipped. Smooth terrain leaves small differences, which compress well.
 """
 
 from __future__ import annotations
@@ -32,13 +31,15 @@ HERE = Path(__file__).resolve().parent
 V0 = HERE.parent.parent / "letitgo" / "public" / "data"
 OUT = HERE.parent / "public" / "data" / "terrain"
 NEAR = 512  # cells (10 m) each way: 5.12 km
-OV_STEP = 0.25  # m: the overview's steps (v0's are 0.1 m: an eighth of a metre at most is lost)
+OV_STEP = 0.25  # m: the overview's steps (v0's are 0.1 m)
 NEAR_STEP = 0.01  # m: the near squares' steps (v0's are float32; half a centimetre at most is lost)
 FOREST_PAD = 3  # overview cells kept round each near square in its forest cut
 
 
 def planar(h: np.ndarray, step: float) -> tuple[bytes, dict]:
-    """A grid of heights (m) in the planar coding; returns the gzip bytes and what terrain.ts needs to read them."""
+    """Encode a grid of heights (m) in the planar coding. Returns the gzip bytes and what terrain.ts needs to decode
+    them.
+    """
     q = np.round(np.asarray(h, np.float64) / step).astype(np.int64)
     base = int(q.min())
     q -= base
@@ -163,14 +164,14 @@ def main():
             raise SystemExit(f"{k['id']}: the near square runs off the 10 m grid")
         data, coding = planar(z, NEAR_STEP)
         (OUT / f"near-{k['id']}.bin.gz").write_bytes(data)
-        # the forest over the square (the overview's grid is half as fine), with a margin for the bilinear lookups
+        # the forest over the square, with a margin for bilinear lookups (its grid is half as fine)
         fr0 = max(0, r0 // 2 - FOREST_PAD)
         fc0 = max(0, c0 // 2 - FOREST_PAD)
         fr1 = min(lc["ny"], (r0 + NEAR) // 2 + FOREST_PAD + 1)
         fc1 = min(lc["nx"], (c0 + NEAR) // 2 + FOREST_PAD + 1)
         cut = np.concatenate([cover[fr0:fr1, fc0:fc1].ravel(), tree[fr0:fr1, fc0:fc1].ravel()])
         (OUT / f"forest-{k['id']}.bin.gz").write_bytes(gzip.compress(cut.tobytes(), 9))
-        # the ground under the column, from the 10 m surface (bilinear at the site's own point)
+        # ground height under the column, from the 10 m surface (bilinear)
         fr, fc = row - r0 - 0.5, col - c0 - 0.5
         i, j = int(np.floor(fr)), int(np.floor(fc))
         a, b2 = fr - i, fc - j

@@ -1,9 +1,5 @@
-// Lesson 11, warm-ups and rain: rain and fast warming weaken the snow within hours. The blocks are made-up winters
-// (live/bake_made.py): "Rain on snow", where a day of rain falls on the day-old snow of a storm, beside "norain", the
-// same storm with quiet days instead; then "A spring warm-up", its warm, sunny last days. The learner says whether rain
-// on yesterday's new snow leaves it stronger or weaker, runs both, compares how the snow holds under its own weight and
-// under a person the day after, then watches a warm spring day soak the snow from the top. Every number in the words is
-// read from the block; every fact is on the claims sheet (course/claims.md).
+// Lesson 11: warm-ups and rain. Rain on day-old snow ("rain") against the same storm without it ("norain"), then the
+// warm last days of "spring".
 import type { Lesson, LessonCtx } from "./course";
 import { ask, field, fmt, idx, nav, remember, startNav, type WinterCard, winterCards } from "./ui";
 import { cmq } from "./units";
