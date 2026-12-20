@@ -143,7 +143,7 @@ for (const kind of ["weight", "skier"]) {
   if (!weak.includes("surface hoar")) fail("the placed surface hoar is not the weakest layer under its own weight on 18 December");
   if (!labels.some((t) => t.startsWith("surface hoar, placed by hand · index"))) fail("no label names the placed surface hoar");
   await page.close();
-  // and without it: no hoar anywhere, and the legend leaves its colour out
+  // and without it: no hoar anywhere, and the legend leaves its color out
   const plain = await open(`?cond=live-edith&hour=${liveMark}&mode=1&play=0`);
   await plain.waitForTimeout(1200);
   const legend0 = await plain.textContent("#legend");

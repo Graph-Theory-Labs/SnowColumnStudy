@@ -87,7 +87,7 @@ def drift_hour(col: dict, x: np.ndarray, f, P, site, now: float) -> float:
     between the wind and the slope's aspect (MicroMet, Liston and others 2007). Wind blowing across the slope fills
     the lee of its ribs and gullies (Mott and others 2010); that adds a share ``wind_cross`` of the transport.
 
-    Transport is Tabler's (2003) U^3.8/233847 kg per metre of width a second, times the chance that snow is blowing
+    Transport is Tabler's (2003) U^3.8/233847 kg per meter of width a second, times the chance that snow is blowing
     (Li and Pomeroy 1997b), times the fetch factor. Only dry new or wind-packed snow no denser than erode_rho can
     move, and only above ``wind_u_t``. The slope's own surface stands in for the windward one.
     """

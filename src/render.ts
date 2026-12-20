@@ -33,9 +33,9 @@ export interface FrameState {
   tanHalfFov: number;
   camR: number[];
   camU: number[];
-  pitBack: number; // the pit's uphill wall behind the block's centre (m)
+  pitBack: number; // the pit's uphill wall behind the block's center (m)
   pitFront: number; // where its floor gives way to the ramp (m)
-  sun: number[]; // towards the sun, scene axes
+  sun: number[]; // toward the sun, scene axes
   nvec: number[];
   sinSlope: number;
   cosSlope: number;
@@ -53,12 +53,12 @@ export interface FrameState {
   slabHeight: number;
   failDepth: number;
   crackReach: number; // m the crack has run along the failed plane (-1: all of it)
-  crackOrigin: number; // m along the slope from the block's centre where it started (+ downhill)
+  crackOrigin: number; // m along the slope from the block's center where it started (+ downhill)
   crackWalls: boolean; // it runs through the pit's walls too (it spread)
-  crownS: number; // m along the slope from the block's centre to the released slab's crown (negative uphill; 0: none)
+  crownS: number; // m along the slope from the block's center to the released slab's crown (negative uphill; 0: none)
   crownHalf: number; // m: that slab's half-width across the slope
   surfaceCracks: boolean; // draw the cracks on the snow's surface
-  slopeBoxes: boolean; // the released slab and the snow round its crown and flanks are drawn as boxes
+  slopeBoxes: boolean; // the released slab and the snow around its crown and flanks are drawn as boxes
   lmax: number;
   nl: number;
   slabNl: number;
@@ -148,7 +148,7 @@ export class Renderer {
   private bind0: GPUBindGroup | null = null;
   private bind1: GPUBindGroup | null = null;
   private toneBind: GPUBindGroup | null = null;
-  private colour: GPUTexture | null = null; // multisampled, when there is multisampling
+  private color: GPUTexture | null = null; // multisampled, when there is multisampling
   private readonly samples: number;
   // passes left out when nothing they draw has changed
   private farKey = "";
@@ -458,12 +458,12 @@ export class Renderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
     if (this.resolved && this.resolved.width === w && this.resolved.height === h) return;
-    this.colour?.destroy();
+    this.color?.destroy();
     this.resolved?.destroy();
     this.depth?.destroy();
     this.backTarget?.destroy();
     this.farKey = "";
-    this.colour = this.samples > 1 ? this.device.createTexture({ size: [w, h], format: HDR, sampleCount: this.samples, usage: GPUTextureUsage.RENDER_ATTACHMENT, label: "scene" }) : null;
+    this.color = this.samples > 1 ? this.device.createTexture({ size: [w, h], format: HDR, sampleCount: this.samples, usage: GPUTextureUsage.RENDER_ATTACHMENT, label: "scene" }) : null;
     this.resolved = this.device.createTexture({ size: [w, h], format: HDR, usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING, label: "scene resolved" });
     this.depth = this.device.createTexture({ size: [w, h], format: "depth24plus", sampleCount: this.samples, usage: GPUTextureUsage.RENDER_ATTACHMENT, label: "depth" });
     const bw = Math.max(1, Math.round(w * this.quality.scale));
@@ -529,7 +529,7 @@ export class Renderer {
     u.set([shown, f.crackReach, f.crackOrigin, f.crackWalls ? 1 : 0], 136);
     u.set([f.crownS, f.crownHalf, f.surfaceCracks ? 1 : 0, f.slopeBoxes ? 1 : 0], 140);
     u.set([f.recordHour, f.slabRecordHour, f.resultsOffset, 0], 144);
-    // the trees round this site, planted once
+    // the trees around this site, planted once
     const key = `${this.near.id}|${f.facesDeg}`;
     if (key !== this.treesFor) {
       this.treesFor = key;
@@ -636,8 +636,8 @@ export class Renderer {
     } else this.skippedFar++;
     {
       const pass = enc.beginRenderPass({
-        colorAttachments: [this.colour
-          ? { view: this.colour.createView(), resolveTarget: this.resolved!.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "discard" }
+        colorAttachments: [this.color
+          ? { view: this.color.createView(), resolveTarget: this.resolved!.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "discard" }
           : { view: this.resolved!.createView(), clearValue: { r: 0, g: 0, b: 0, a: 1 }, loadOp: "clear", storeOp: "store" }],
         depthStencilAttachment: { view: this.depth!.createView(), depthClearValue: 1, depthLoadOp: "clear", depthStoreOp: "discard" },
         label: "scene",

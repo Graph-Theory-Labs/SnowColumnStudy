@@ -4,7 +4,7 @@
 // for 1361 W/m2.
 
 struct SkyIn {
-  sun: vec4f,   // xyz: towards the sun (scene axes); w: the eye's height above the sea (m)
+  sun: vec4f,   // xyz: toward the sun (scene axes); w: the eye's height above the sea (m)
   data: vec4f,  // x: the record's beam on the slope (W/m2); y: its total shortwave (W/m2); z: cloud cover, 0 to 1; w: cos of the angle between the sun and the slope's normal
   more: vec4f,  // x: share of the sky the site sees; y: 1 when the sun is up; z: night light; w: exposure key
   wet: vec4f,   // x: extinction by falling snow or rain (1/m); y: the depth it falls through under the cloud (m)
@@ -45,7 +45,7 @@ const W_PER_UNIT: f32 = 1361.0 / 22.0;
 const LUT_W: u32 = 128u;
 const LUT_H: u32 = 64u;
 
-// distance to where a ray from inside a sphere round the planet's centre leaves it
+// distance to where a ray from inside a sphere around the planet's center leaves it
 fn raySphere(o: vec3f, d: vec3f, r: f32) -> f32 {
   let b = dot(o, d);
   let lo = length(o);
@@ -65,7 +65,7 @@ fn hitsGround(o: vec3f, d: vec3f) -> f32 {
   return select(-1.0, t, t > 0.0);
 }
 
-// light scattered towards the eye along a ray, from an eye `alt` metres up
+// light scattered toward the eye along a ray, from an eye `alt` meters up
 fn scatter(d: vec3f, sun: vec3f, alt: f32) -> vec3f {
   let o = vec3f(0.0, R_PLANET + alt, 0.0);
   var tMax = raySphere(o, d, R_ATMOS);
@@ -199,7 +199,7 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
   } else if (diffClear > 3.0 && S2.more.y > 0.5) {
     scale = clamp(diffData / diffClear, 0.12, 3.5);
   }
-  // under cloud the sky's light turns grey
+  // under cloud the sky's light turns gray
   var sky = skyUp * scale;
   sky = mix(sky, vec3f(lum(sky)) * vec3f(0.96, 0.99, 1.04), cloud);
   // night: a faint bluish light so the snow is still visible
@@ -211,7 +211,7 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
   // sun, which is many times brighter than the sky; a halfway setting pushes bright orange into the tone curve's
   // shoulder and turns it yellow (Edith Creek, 20 November 2007, 07:00).
   let facing = mix(1.0, mix(max(sun.y, 0.2), 1.0, 0.45), smoothstep(0.03, 0.3, sun.y));
-  // White balance: part of the way towards white snow, none at night. Red and blue are set against green; setting
+  // White balance: part of the way toward white snow, none at night. Red and blue are set against green; setting
   // each against luminance raised the green of an orange sunrise and turned it yellow.
   let illum = sunNow * facing + sky;
   var wb = vec3f(illum.g) / max(illum, vec3f(1e-6));
@@ -220,7 +220,7 @@ fn skyLight(@builtin(local_invocation_index) li: u32) {
   wb = mix(wb, vec3f(1.0), night);
   let snowLit = 0.9 / PI * (lum(sunNow) * facing + lum(sky));
   let floorLit = 0.9 / PI * lum(nightLight) * 7.0;
-  // Expose strongly coloured light down by its brightest channel over its luminance, to keep that channel out of the
+  // Expose strongly colored light down by its brightest channel over its luminance, to keep that channel out of the
   // tone curve's shoulder, where orange turns yellow. Daylight is unaffected.
   let seen = illum * wb;
   let tint = max(seen.r, max(seen.g, seen.b)) / max(lum(seen), 1e-6);

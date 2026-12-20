@@ -225,7 +225,7 @@ TEACH_SETS = [
     ("south", {"aspect_deg": 180.0}),
     ("own-aspect", {"aspect_deg": -2.0}),  # replaced by the site's own aspect in teach_file, so the computed sun should match the baked one
     ("hoar", {"hoar": 1.0, "hoar_gain": 2.5}),
-    ("wind", {"wind_load": 1.0}),  # the slope as it faces (east-south-east): lee to a west wind
+    ("wind", {"wind_load": 1.0}),  # the slope as it faces (east-southeast): lee to a west wind
     ("wind-west", {"wind_load": 1.0, "aspect_deg": 270.0}),  # turned to face west: windward to it
     ("wind-south", {"wind_load": 1.0, "aspect_deg": 180.0}),  # turned to face south: across a west wind, cross-loaded
     ("all", {"wind_load": 1.0, "hoar": 1.0, "hoar_gain": 2.5, "aspect_deg": 45.0}),

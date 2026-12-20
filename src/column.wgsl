@@ -315,7 +315,7 @@ fn tidy(n0: u32, now: f32) -> u32 {
       n -= 1u;
     }
   }
-  // neighbours of one kind can merge up to a share of the snow above them
+  // neighbors of one kind can merge up to a share of the snow above them
   var above = 0.0;
   j = i32(n) - 1;
   loop {
@@ -705,7 +705,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
   svs(2u, ts);
   svs(6u, sv(6u) + A.f * DT);
 
-  // 4. melt at the surface, vapour, rain
+  // 4. melt at the surface, vapor, rain
   var e_mass = A.ex * (q_a - A.qs) * P(19u) * DT; // kg/m2: + frost, - sublimation
   svs(5u, sv(5u) + e_mass);
   out[24] = e_mass;
@@ -769,7 +769,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
     if (P(41u) > 0.0 && wind <= P(42u) && rh <= P(44u) && t_air < P(45u) && ts < 0.0 && g(F_LIQ, n - 1u) <= 0.0) {
       // frost on a dry, frozen surface grows surface hoar in light wind, if the air is neither saturated nor warm
       if (P(52u) != 1.0) {
-        // frost gain for teaching (1 in the study), also applied to the vapour balance and the diagnostic
+        // frost gain for teaching (1 in the study), also applied to the vapor balance and the diagnostic
         let extra = e_mass * (P(52u) - 1.0);
         e_mass += extra;
         svs(5u, sv(5u) + extra);
@@ -874,7 +874,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
     ii -= 1;
   }
   if (P(33u) > 0.0 && P(27u) > 0.0) {
-    // wind packs dry surface snow towards 350 kg/m3 (Vionnet and others 2012, with CLM5's mobility index)
+    // wind packs dry surface snow toward 350 kg/m3 (Vionnet and others 2012, with CLM5's mobility index)
     var zp = 0.0;
     ii = i32(n) - 1;
     loop {
@@ -946,7 +946,7 @@ fn step(now: f32, t_air_in: f32, rh: f32, p_air: f32, wind: f32, sw: f32, lw: f3
     if (k == HOAR) {
       continue; // surface hoar keeps its kind until water changes it
     }
-    // temperature gradient across the layer, from its neighbours
+    // temperature gradient across the layer, from its neighbors
     var t_up: f32;
     var d_up: f32;
     if (i == n - 1u) {

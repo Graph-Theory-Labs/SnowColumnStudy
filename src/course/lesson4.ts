@@ -12,8 +12,8 @@ const NOON = 12; // the winters' hours start at local midnight: the lesson stops
 const DAYS = 10; // noons charted after the storms (a day later the newest snow starts to facet too)
 const STORM_PER_SECOND = 30;
 const RUN_SECONDS = 6; // the ten days run on in about this long
-const NEW_COLOUR = "#8fc1ff";
-const FACET_COLOUR = "#e07b39"; // the diagram's facets (labels.ts)
+const NEW_COLOR = "#8fc1ff";
+const FACET_COLOR = "#e07b39"; // the diagram's facets (labels.ts)
 
 export interface Hours {
   start: number; // the cold spell's last noon, before the storms
@@ -152,7 +152,7 @@ function chart(rs: Reading[], upTo: number, mark: number | null): string {
       pts.map((r) => `<circle cx="${X(r.day).toFixed(1)}" cy="${Y(r[k]!).toFixed(1)}" r="2.3" fill="${c}"/>`).join("") +
       `<text x="${X(last.day) + 7}" y="${Y(last[k]!) + 4}" font-size="11.5" font-weight="650" fill="${c}">${name} ${idx(last[k])}</text>`;
   };
-  s += line("facets", FACET_COLOUR, "facets") + line("storm", NEW_COLOUR, "storm snow");
+  s += line("facets", FACET_COLOR, "facets") + line("storm", NEW_COLOR, "storm snow");
   return s + `</svg>`;
 }
 
@@ -243,8 +243,8 @@ export const lesson4: Lesson = {
             <p class="lead">${done && w.fresh ? `${hs.storms === 2 ? "Two storms" : "The storm"} laid ${cmq(w.fresh.cm)} of new snow on the facets: a slab on a buried weak layer.` : `${hs.storms === 2 ? "The storms are" : "The storm is"} coming in…`}</p>
             ${done ? `<p>How strong is each layer? Measure it against the pull of the snow above it, along the slope. At <b>1</b> a layer is only just holding; at 2 it holds twice the pull.</p>
             <div style="display:flex;gap:10px;margin:2px 0 12px">
-              <div style="flex:1;border:1px solid rgba(143,193,255,.4);border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#9fb3c8">The storm snow</div><div style="font-size:22px;font-weight:700;color:${NEW_COLOUR}">${idx(r.storm)}</div></div>
-              <div style="flex:1;border:1px solid rgba(224,123,57,.5);border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#9fb3c8">The facets</div><div style="font-size:22px;font-weight:700;color:${FACET_COLOUR}">${idx(r.facets)}</div></div>
+              <div style="flex:1;border:1px solid rgba(143,193,255,.4);border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#9fb3c8">The storm snow</div><div style="font-size:22px;font-weight:700;color:${NEW_COLOR}">${idx(r.storm)}</div></div>
+              <div style="flex:1;border:1px solid rgba(224,123,57,.5);border-radius:10px;padding:8px 10px"><div style="font-size:12px;color:#9fb3c8">The facets</div><div style="font-size:22px;font-weight:700;color:${FACET_COLOR}">${idx(r.facets)}</div></div>
             </div>
             <p>${weakest ? "Right after the storms their new snow is the weaker of the two: it hasn't bonded yet. A slab breaking in new snow like this is a <b>storm slab</b>." : "Right after the storms the new snow is loose, and not much stronger than the facets."}</p>
             <p>Next: ${num(DAYS)} mild, cloudy days, with flurries now and then.</p>` : ""}

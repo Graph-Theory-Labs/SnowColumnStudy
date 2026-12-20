@@ -49,8 +49,8 @@ propagation the skier tests use (see [Teaching rules](#teaching-rules)).
 **Views.** There are three:
 
 - realistic snow
-- layer types, in the study's colours
-- strength margin, each layer coloured by its natural stability index
+- layer types, in the study's colors
+- strength margin, each layer colored by its natural stability index
 
 Labels name each run of layers ("facets · 9–12 days") and mark the weakest one.
 
@@ -65,7 +65,7 @@ If the slope is steeper than the failed layer can hold, the slab slides off. Oth
 layer collapses with a "whumpf".
 
 **Chart and readout.** For the sloped cases, the chart shows the lowest natural and skier
-stability index at each step. For Paradise, it shows modelled against measured depth. The
+stability index at each step. For Paradise, it shows modeled against measured depth. The
 readout gives the step's weather, the depth, the weakest layer, and the layer under the
 pointer.
 
@@ -156,7 +156,7 @@ npx playwright install chromium
 | Check | What it verifies |
 |---|---|
 | `node checks/check.mjs [out] [url]` | The GPU's stability indices and breaking loads match `checks/reference.json`, and every case renders without console errors. Saves screenshots. |
-| `node checks/live_check.mjs [url]` | The model on the GPU matches the study's CPU run hour by hour (depth within hundredths of a millimetre, indices within about 1e-4, the same layers and releases) |
+| `node checks/live_check.mjs [url]` | The model on the GPU matches the study's CPU run hour by hour (depth within hundredths of a millimeter, indices within about 1e-4, the same layers and releases) |
 | `node checks/crack_check.mjs [url]` | The crack rule on the GPU against `live/crack.py` |
 | `node checks/labels.mjs <out>` | Labels don't overlap, stay on screen, run in depth order, and respond to pointer and tap |
 | `node checks/loading.mjs <out>` | The loading screen at full speed and on throttled connections, including failed downloads |
@@ -264,8 +264,8 @@ accounts, USGS 3DEP, Copernicus WorldDEM-30, ESA WorldCover, and Meta/WRI canopy
 
 ## License
 
-The code is under the [MIT License](LICENSE). The licence doesn't cover the data in
+The code is under the [MIT License](LICENSE). The license doesn't cover the data in
 `public/data/`, which is built from the sources credited in
 [`public/about.txt`](public/about.txt). Each source's terms still apply. The forest data is
-CC BY 4.0. The distant terrain was produced using Copernicus WorldDEM-30, whose licence
+CC BY 4.0. The distant terrain was produced using Copernicus WorldDEM-30, whose license
 requires its notices in `about.txt` to be passed on with the data.

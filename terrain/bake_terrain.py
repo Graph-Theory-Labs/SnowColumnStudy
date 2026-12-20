@@ -1,4 +1,4 @@
-"""Cut and compress the terrain and forest round each site, from the Mt. Rainier Avalanche Simulator's data ("v0"
+"""Cut and compress the terrain and forest around each site, from the Mt. Rainier Avalanche Simulator's data ("v0"
 below).
 
     python -I web/snowblock/terrain/bake_terrain.py
@@ -8,12 +8,12 @@ Run from the avalanche study's root (see "Rebuilding the data" in the README). W
   overview.bin.gz       Mount Rainier at 20 m
   far.bin.gz            the terrain beyond at 180 m
   landcover.bin.gz      canopy cover and tree height on the overview's grid
-  forest-<case>.bin.gz  the same, cut to the square round a site
-  near-<case>.bin.gz    the 10 m surface in a square of NEAR cells round a site
+  forest-<case>.bin.gz  the same, cut to the square around a site
+  near-<case>.bin.gz    the 10 m surface in a square of NEAR cells around a site
   terrain.json          the grids, codings and site positions
 
 Planar coding: heights as whole steps above the lowest, each stored as its difference from a plane through its
-west, north and north-west neighbours, zigzag-encoded (0, -1, 1, -2 as 0, 1, 2, 3), split into byte planes and
+west, north and northwest neighbors, zigzag-encoded (0, -1, 1, -2 as 0, 1, 2, 3), split into byte planes and
 gzipped. Smooth terrain leaves small differences, which compress well.
 """
 
@@ -32,8 +32,8 @@ V0 = HERE.parent.parent / "letitgo" / "public" / "data"
 OUT = HERE.parent / "public" / "data" / "terrain"
 NEAR = 512  # cells (10 m) each way: 5.12 km
 OV_STEP = 0.25  # m: the overview's steps (v0's are 0.1 m)
-NEAR_STEP = 0.01  # m: the near squares' steps (v0's are float32; half a centimetre at most is lost)
-FOREST_PAD = 3  # overview cells kept round each near square in its forest cut
+NEAR_STEP = 0.01  # m: the near squares' steps (v0's are float32; half a centimeter at most is lost)
+FOREST_PAD = 3  # overview cells kept around each near square in its forest cut
 
 
 def planar(h: np.ndarray, step: float) -> tuple[bytes, dict]:
@@ -77,7 +77,7 @@ def unplanar(raw: bytes, nx: int, ny: int, planes: int, step: float, base: int) 
 
 
 def v0_overview(m: dict) -> np.ndarray:
-    """v0's overview in metres: uint16 tenths of a metre, wrapped remainders against the same plane."""
+    """v0's overview in meters: uint16 tenths of a meter, wrapped remainders against the same plane."""
     ov = m["overview"]
     nx, ny = ov["nx"], ov["ny"]
     r = np.frombuffer(gzip.decompress((V0 / ov["file"]).read_bytes()), np.uint16, nx * ny).reshape(ny, nx).astype(np.int64)

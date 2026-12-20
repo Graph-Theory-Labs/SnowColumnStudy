@@ -218,7 +218,7 @@ for (const [name, q, phone] of [["play-edith", "?cond=asis&hour=900&play=0&mode=
 }
 
 // the drawer: open on desktop, folded on a phone. Folded, only the play button and slider show, and the block is
-// centred in the free space
+// centered in the free space
 if ("drawer".includes(only) || !only) {
   for (const phone of [false, true]) {
     const name = phone ? "drawer-phone" : "drawer-desktop";

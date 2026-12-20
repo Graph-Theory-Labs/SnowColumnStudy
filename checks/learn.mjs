@@ -344,7 +344,7 @@ const shot = (page, name) => page.screenshot({ path: `${OUT}${name}.png` });
   await page.waitForTimeout(2500);
   s = await st(page);
   if (s.lesson !== 5 || s.rail !== "Start") fail(`lesson 5 didn't open on Start: ${JSON.stringify(s)}`);
-  if (!/\d+ cm of new snow, \d+ kg of it on every square metre/.test((await page.textContent(".c-card")) ?? "")) fail("lesson 5: the start's words");
+  if (!/\d+ cm of new snow, \d+ kg of it on every square meter/.test((await page.textContent(".c-card")) ?? "")) fail("lesson 5: the start's words");
   await shot(page, "25-l5-start");
   await page.click(".c-card [data-act=next]");
   await page.waitForTimeout(600);

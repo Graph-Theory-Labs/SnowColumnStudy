@@ -84,7 +84,7 @@ function pushStep(rail: string, which: 0 | 1, title: string, lead: (f: Facets) =
           <h2>${title}</h2>
           <p class="lead">${lead(ff)}</p>
           <div class="c-parts">${rows}</div>
-          <p class="c-hint">A person's weight is measured along the skis, ${both("in newtons a metre", "in pounds a foot")}. Tap each.</p>
+          <p class="c-hint">A person's weight is measured along the skis, ${both("in newtons a meter", "in pounds a foot")}. Tap each.</p>
           ${all && which === 0 ? `<p><button type="button" class="c-link" data-show>Show it: step onto the slope ›</button></p>` : ""}
           ${nav("Next", !all)}`);
         c.querySelectorAll<HTMLButtonElement>("[data-push]").forEach((b) => b.addEventListener("click", () => {

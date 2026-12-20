@@ -58,9 +58,9 @@ export const lesson1: Lesson = {
       enter(ctx) {
         ctx.diagram(null);
         ctx.card(`<div class="c-eyebrow">${ctx.eyebrow}</div>
-          <h2>One square metre of snow</h2>
+          <h2>One square meter of snow</h2>
           <p class="lead">Most avalanches that catch people are one kind: slab avalanches.</p>
-          <p>To see what that means, you'll look inside the snow: ${both("one square metre of it", "one square metre of it (about a square yard)")}, cut out of a steep slope and built hour by hour from real mountain weather.</p>
+          <p>To see what that means, you'll look inside the snow: ${both("one square meter of it", "one square meter of it (about a square yard)")}, cut out of a steep slope and built hour by hour from real mountain weather.</p>
           <div class="c-nav"><button type="button" class="c-link" data-act="map">‹ Course map</button><button type="button" class="c-primary" data-act="next">Next ›</button></div>`);
         void ctx.fly(BASE, 6.5, FAR);
       },
@@ -154,7 +154,7 @@ export const lesson1: Lesson = {
           ["A weak layer under it", true, "The layer that breaks."],
           ["A slope steep enough to slide", true, "Flat snow can break, but it can't slide away. Lesson 6 measures how steep is steep enough."],
           ["Fresh powder on top", false, "Not needed. Slabs can be hard or soft, old snow or new."],
-          [both("A metre or more of snow", "Three feet or more of snow"), false, `Not needed. Slabs can be thick or thin: the one in this block is ${cmq(slabCm)}.`],
+          [both("A meter or more of snow", "Three feet or more of snow"), false, `Not needed. Slabs can be thick or thin: the one in this block is ${cmq(slabCm)}.`],
         ];
         const picked = new Set<number>();
         const draw = (checked: boolean) => {

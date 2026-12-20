@@ -66,7 +66,7 @@ for (const addr of [base, base.replace(/\/$/, "")]) {
     text: document.body.innerText,
   }));
   console.log(`${addr}: HTTP ${res.status()}, adapter ${info.adapter}, robots "${info.robots}", base ${info.baseURI}, title "${info.title}"`);
-  console.log(`  Mount Rainier and the land round the block: ${m.error ? `FAILED (${m.error})` : `in${m.late ? ", came late" : ""}`}`);
+  console.log(`  Mount Rainier and the land around the block: ${m.error ? `FAILED (${m.error})` : `in${m.late ? ", came late" : ""}`}`);
   if (info.adapter !== "nvidia") fail(`adapter is ${info.adapter}, not the 3090`);
   if (info.robots !== "noindex, nofollow") fail(`the robots tag is "${info.robots}", not "noindex, nofollow"`);
   if (onSite && !info.baseURI.endsWith("/snowcolumn/")) fail(`base is ${info.baseURI}`);

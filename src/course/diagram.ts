@@ -1,5 +1,5 @@
-// The layer diagram beside the block: snow by depth in the layer colours, with the parts a lesson names bracketed.
-import { KIND_COLOURS } from "../labels";
+// The layer diagram beside the block: snow by depth in the layer colors, with the parts a lesson names bracketed.
+import { KIND_COLORS } from "../labels";
 import { isUS } from "./units";
 
 export interface CourseLayer {
@@ -42,7 +42,7 @@ export function ageText(h0: number, h1: number): string {
   return a === b ? `${a} day${a === 1 ? "" : "s"}` : `${a}–${b} days`;
 }
 
-/** Merge neighbouring layers of the same kind (and cause, for crusts and wind-laid snow) into runs. */
+/** Merge neighboring layers of the same kind (and cause, for crusts and wind-laid snow) into runs. */
 export function runsOf(layers: CourseLayer[], name: (kind: number, cause: number) => string): LayerRun[] {
   const out: LayerRun[] = [];
   for (const l of layers) {
@@ -59,8 +59,8 @@ export function runsOf(layers: CourseLayer[], name: (kind: number, cause: number
   return out;
 }
 
-function colour(r: LayerRun): string {
-  return r.kind === 5 ? "#2a323c" : KIND_COLOURS[r.kind] ?? "#888";
+function color(r: LayerRun): string {
+  return r.kind === 5 ? "#2a323c" : KIND_COLORS[r.kind] ?? "#888";
 }
 
 /** The diagram as an SVG: a depth scale, one bar per run with its name and age, and the bracketed parts. */
@@ -101,7 +101,7 @@ export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: 
     const yt = y0 + r.top * k;
     const h = Math.max(2, (Math.min(r.bottom, Dm) - r.top) * k);
     const on = (o.parts ?? []).some((p) => p.on && p.id !== "slab" && r.top < p.bottom - 1e-4 && r.bottom > p.top + 1e-4);
-    s += `<rect x="${X.s0}" y="${yt}" width="${X.s1 - X.s0}" height="${h}" fill="${colour(r)}" ${r.kind === 5 ? 'stroke="#8a96a3" stroke-width=".8"' : ""}/>`;
+    s += `<rect x="${X.s0}" y="${yt}" width="${X.s1 - X.s0}" height="${h}" fill="${color(r)}" ${r.kind === 5 ? 'stroke="#8a96a3" stroke-width=".8"' : ""}/>`;
     if (r.kind === 6) continue;
     if (r.bottom - r.top < 0.012 && !on) continue;
     labs.push({ y: yt + h / 2, t: `${r.name} · ${ageText(r.age0, r.age1)}`, on });
@@ -139,13 +139,13 @@ export function diagramSvg(runs: LayerRun[], o: { w: number; h: number; parts?: 
   return s + `</svg>`;
 }
 
-/** The colours the runs use, for a legend. */
+/** The colors the runs use, for a legend. */
 export function legendHtml(runs: LayerRun[]): string {
   const seen = new Map<string, string>();
   for (const r of runs) {
     if (r.kind === 6) continue;
     const n = r.kind === 5 ? "crust" : r.name.replace(/ ·.*/, "");
-    if (!seen.has(n)) seen.set(n, colour(r));
+    if (!seen.has(n)) seen.set(n, color(r));
   }
   return `<div class="c-legend">${[...seen].map(([n, c]) => `<span><i style="background:${c}"></i>${esc(n)}</span>`).join("")}</div>`;
 }

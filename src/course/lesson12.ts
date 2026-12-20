@@ -34,7 +34,7 @@ function rose(): string {
   const rings = [26, 50, 74];
   const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
   const on = (band: number, i: number) => band === 2 && (i === 1 || i === 2 || i === 3);
-  let s = `<svg width="172" height="196" viewBox="0 0 172 196" role="img" aria-label="A made-up forecast's rose: a wind slab problem on north-east, east and south-east aspects above treeline">`;
+  let s = `<svg width="172" height="196" viewBox="0 0 172 196" role="img" aria-label="A made-up forecast's rose: a wind slab problem on northeast, east and southeast aspects above treeline">`;
   for (let band = 2; band >= 0; band--) {
     for (let i = 0; i < 8; i++) {
       const a0 = ((i * 45 - 22.5 - 90) * Math.PI) / 180;
@@ -131,10 +131,10 @@ export const lesson12: Lesson = {
         ask(ctx, {
           eyebrow: ctx.eyebrow,
           title: "Where it is",
-          lead: `<p>A forecast draws each problem on a rose: the way slopes face round the outside, and three bands of height. This made-up forecast shades a <b>wind slab</b> problem.</p><div style="display:flex;justify-content:center;margin:4px 0">${rose()}</div>`,
+          lead: `<p>A forecast draws each problem on a rose: the way slopes face around the outside, and three bands of height. This made-up forecast shades a <b>wind slab</b> problem.</p><div style="display:flex;justify-content:center;margin:4px 0">${rose()}</div>`,
           q: "Where will you meet it?",
           choices: [
-            { text: "On slopes facing north-east to south-east, high up: below ridges and in gullies", why: "Above treeline, on those aspects: the lee of a west wind." },
+            { text: "On slopes facing northeast to southeast, high up: below ridges and in gullies", why: "Above treeline, on those aspects: the lee of a west wind." },
             { text: "On west-facing slopes in the trees", why: "The rose doesn't mark those: west faces, below treeline." },
             { text: "Anywhere on the mountain", why: "The rose narrows it down: that's what it's for." },
           ],

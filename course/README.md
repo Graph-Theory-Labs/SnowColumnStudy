@@ -22,7 +22,7 @@ made-up winters each lesson runs on (see [Made-up winters](#made-up-winters)).
 | # | Lesson | Min | What it shows | Winters |
 |---|---|---|---|---|
 | | **Unit 1: How snow builds up** | | | |
-| 1 ★ | One square metre of snow | 2 | The parts of a slab avalanche (slab, weak layer, bed surface), found on the block | `facets` |
+| 1 ★ | One square meter of snow | 2 | The parts of a slab avalanche (slab, weak layer, bed surface), found on the block | `facets` |
 | 2 | A winter, storm by storm | 3 | Storm layers settle, getting thinner and denser | `storms` |
 | 3 ★ | Making a weak layer | 4 | Four weeks of weather and what each leaves for the next storm to bury: facets, surface hoar, a melt-freeze crust, a sun crust | `week-cold`, `week-calm`, `week-rain`, `week-sun` |
 | 4 | Burying it | 3 | Storm snow gains strength within days, but buried facets don't (storm slab against persistent slab) | `facets`, `buried` |
@@ -96,7 +96,7 @@ lab's own panels are hidden.
 **Units.** A Metric / US switch sits in the top bar. Browsers set to US English start in US
 units, and all others start in metric. `?units=us` or `?units=metric` sets the units for one
 visit. Every quantity is written both ways, so the switch swaps the text in place without
-losing your place in the lesson. Crystal sizes stay in millimetres, as US forecasts give them.
+losing your place in the lesson. Crystal sizes stay in millimeters, as US forecasts give them.
 
 **Glossary.** A Glossary button in the top bar opens the course's 53 terms. The current
 lesson's terms come first. The first time a glossary word appears on a card, it is a link that

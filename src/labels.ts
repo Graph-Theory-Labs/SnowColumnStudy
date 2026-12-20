@@ -1,11 +1,11 @@
-// Labels on the block: each run of same-kind layers, the weakest layer, and the marks round it (reported slab,
+// Labels on the block: each run of same-kind layers, the weakest layer, and the marks around it (reported slab,
 // measured depth, load, failed plane). They are HTML over the canvas and follow the block as the camera turns.
 
 import type { Manifest, Run } from "./data";
 import type { LayerResult } from "./loadtest";
 import type { V3 } from "./mat";
 
-export const KIND_COLOURS = ["#a8d3f0", "#5b9bd5", "#1f4e9c", "#e07b39", "#7fc97f", "#111111", "#bbbbbb", "#c0399a"]; // the last: surface hoar
+export const KIND_COLORS = ["#a8d3f0", "#5b9bd5", "#1f4e9c", "#e07b39", "#7fc97f", "#111111", "#bbbbbb", "#c0399a"]; // the last: surface hoar
 const CRUSTS = ["crust", "rain crust", "sun crust", "melt-freeze crust"]; // by the model's tag of what wetted it
 const TAPE = "#d0201a"; // the reported slab's tape, as scene.wgsl draws it
 const LEAD = 26; // px from the block's edge to its labels
@@ -64,7 +64,7 @@ interface Item {
   cls: string;
   width: number;
   anchors: [number, number][];
-  want: number; // the centre y it would sit at
+  want: number; // the center y it would sit at
   near: boolean; // placed beside its own anchor, on the other side from the block's labels
   prio: number;
   band: Band | null;
@@ -101,8 +101,8 @@ function depthWords(a: number, b: number): string {
   return `${one(a)} to ${one(b)}`;
 }
 
-/** The strength margin view's colours (scene.wgsl's marginColour), as the legend shows them. */
-export function marginColour(v: number): string {
+/** The strength margin view's colors (scene.wgsl's marginColor), as the legend shows them. */
+export function marginColor(v: number): string {
   const red = [0.86, 0.12, 0.1];
   const orange = [0.97, 0.52, 0.12];
   const yellow = [0.98, 0.86, 0.25];
@@ -129,7 +129,7 @@ function project(vp: Float32Array, p: V3, W: number, H: number): [number, number
 }
 
 /** Place labels of height h as close to their wanted tops as possible without overlap, within lo..hi. Overlapping
- * labels form a group, centred on its labels' wanted places. */
+ * labels form a group, centered on its labels' wanted places. */
 export function spread(want: number[], h: number, lo: number, hi: number): number[] {
   const step = h + GAP;
   const groups: { first: number; n: number; top: number }[] = [];
@@ -391,7 +391,7 @@ export class Labels {
       if (thick < minThick && b.kind !== 5 && b.kind !== 7 && !weakest) continue; // crusts and surface hoar are thin and named anyway
       const name = runName(a.manifest, b.kind, b.cause);
       let text: string;
-      let colour = "";
+      let color = "";
       if (a.view === 2) {
         let v = Infinity;
         if (a.results) {
@@ -403,18 +403,18 @@ export class Labels {
         }
         // (shorter on a phone, where a tap shows the rest in the readout)
         text = Number.isFinite(v) ? `${name} · ${phone ? "" : "index "}${indexWords(v)}` : phone ? name : `${name} · not rated`;
-        colour = Number.isFinite(v) ? marginColour(v) : "#dbe0e8";
+        color = Number.isFinite(v) ? marginColor(v) : "#dbe0e8";
       } else {
         text = phone ? name : `${name} · ${b.kind === 7 && b.top > 0 ? "buried " : ""}${ageWords(b.age0, b.age1)}`;
-        if (a.view === 1) colour = KIND_COLOURS[b.kind];
+        if (a.view === 1) color = KIND_COLORS[b.kind];
       }
       const extra = weakest ? "weakest" : "";
       const mid = (b.top + b.bottom) / 2;
       const pose = a.gave && mid < a.gave.depth ? a.gave.pose : null;
       drafts.push({
-        html: `${colour ? chip(colour) : ""}${text}${extra ? `<b>${extra}</b>` : ""}`,
+        html: `${color ? chip(color) : ""}${text}${extra ? `<b>${extra}</b>` : ""}`,
         cls: weakest ? "weak" : "",
-        width: width(text, !!colour, extra),
+        width: width(text, !!color, extra),
         prio: (weakest ? 1000 : 0) + (b.kind === 7 ? 40 : 0) + (b.kind === 5 ? 30 : 0) + (b.kind === 3 ? 10 : b.kind === 2 ? 5 : 0) + thick * 100,
         near: false,
         band: { top: b.top, bottom: b.bottom, i0: b.i0, i1: b.i1, kind: b.kind, cause: b.cause },
@@ -422,7 +422,7 @@ export class Labels {
         where: (side) => onEdge(side, mid, pose),
       });
     }
-    // the marks on and round the block
+    // the marks on and around the block
     if (a.tape) {
       const [d1, d2] = a.tape;
       const text = `reported slab: ${depthWords(d1, d2)}`;

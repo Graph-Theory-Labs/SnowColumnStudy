@@ -10,7 +10,7 @@ const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
 const WATCH = { yaw: 34, pitch: 12, dist: 4.4 }; // further off, to see the slab slide away
 const LATER = 4; // the second test: this many days after the first
 const LOAD_SECONDS = 6; // the weight grows to what breaks the block over this long
-const NEW_COLOUR = "#8fc1ff";
+const NEW_COLOR = "#8fc1ff";
 
 interface Outcome {
   storm: boolean; // it failed in the storms' snow
@@ -65,7 +65,7 @@ function show(ctx: LessonCtx, hs: Hours, gave: { top: number; bottom: number } |
 function bar(v: number | null, max: number): string {
   const x = (n: number) => `${Math.max(0, Math.min(100, (n / max) * 100)).toFixed(1)}%`;
   return `<div style="position:relative;height:14px;border-radius:7px;background:rgba(255,255,255,.08);margin:6px 0 4px">
-    <div style="position:absolute;left:0;top:0;bottom:0;width:${v === null ? "0%" : x(v)};border-radius:7px;background:${NEW_COLOUR}"></div>
+    <div style="position:absolute;left:0;top:0;bottom:0;width:${v === null ? "0%" : x(v)};border-radius:7px;background:${NEW_COLOR}"></div>
     <div style="position:absolute;left:${x(1)};top:-4px;bottom:-4px;width:2px;background:#ffd27a"></div></div>
     <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#9fb3c8"><span>0</span><span style="color:#ffd27a">1: it breaks</span><span>${fmt(max, 0)}</span></div>`;
 }
@@ -109,7 +109,7 @@ function testStep(rail: string, which: 0 | 1, later: number, title: string, intr
           ${intro(ctx, hs)}
           <div style="margin:10px 0 12px;padding:10px 12px;border:1px solid rgba(143,193,255,.35);border-radius:10px">
             <div style="display:flex;justify-content:space-between;font-size:13px"><span>On top</span><b data-kg>${loadq(live?.shown ?? (done ? o!.kg : 0))}</b></div>
-            <div style="font-size:12.5px;color:#cfe0f0;margin-top:8px">The new snow's strength against its pull: <b data-v style="color:${NEW_COLOUR}">${live ? idx(live.v) : done ? "1: it gave" : idx(start)}</b></div>
+            <div style="font-size:12.5px;color:#cfe0f0;margin-top:8px">The new snow's strength against its pull: <b data-v style="color:${NEW_COLOR}">${live ? idx(live.v) : done ? "1: it gave" : idx(start)}</b></div>
             <div data-bar>${bar(live?.v ?? (done ? 1 : start), max)}</div>
           </div>
           ${done ? `<div class="c-result">${words(o!)}</div>` : running ? "" : `<p class="c-hint">The weight goes on as steel plates, so you can see it.</p>`}
@@ -194,7 +194,7 @@ export const lesson5: Lesson = {
         const w = where(ctx, hs, hs.after);
         ctx.card(`<div class="c-eyebrow">${ctx.eyebrow}</div>
           <h2>Weight on top</h2>
-          <p class="lead">Lesson 4's block, the day after its two storms: ${cmq(w.fresh?.cm ?? 0)} of new snow, ${both(`${fmt(stormsKg(ctx, hs))} kg of it on every square metre of the slope`, `${fmt(stormsKg(ctx, hs) * PSF_PER_KGM2)} lb of it on every square foot of the slope`)}.</p>
+          <p class="lead">Lesson 4's block, the day after its two storms: ${cmq(w.fresh?.cm ?? 0)} of new snow, ${both(`${fmt(stormsKg(ctx, hs))} kg of it on every square meter of the slope`, `${fmt(stormsKg(ctx, hs) * PSF_PER_KGM2)} lb of it on every square foot of the slope`)}.</p>
           <p>A storm adds weight fast, and new snow takes days to bond. A slab avalanche that breaks in the new snow, or where it meets the snow below, is a <b>storm slab</b>.</p>
           <p>You'll pile weight on this block, as more snow would, and see what gives.</p>
           <div class="c-nav"><button type="button" class="c-link" data-act="map">‹ Course map</button><button type="button" class="c-primary" data-act="next">Next ›</button></div>`);

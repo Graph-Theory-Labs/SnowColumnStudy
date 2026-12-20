@@ -19,7 +19,7 @@ export const FINAL = 20;
 export const FINAL_INFO: LessonInfo = { n: FINAL, title: "Three slopes, one forecast", minutes: 10, short: false, built: true };
 
 export const UNITS: { title: string; minutes: number; lessons: LessonInfo[] }[] = [
-  { title: "How snow builds up", minutes: 14, lessons: [L(1, "One square metre of snow", 2, true, true), L(2, "A winter, storm by storm", 3, false, true), L(3, "Making a weak layer", 4, true, true), L(4, "Burying it", 3, false, true)] },
+  { title: "How snow builds up", minutes: 14, lessons: [L(1, "One square meter of snow", 2, true, true), L(2, "A winter, storm by storm", 3, false, true), L(3, "Making a weak layer", 4, true, true), L(4, "Burying it", 3, false, true)] },
   { title: "How a slab breaks", minutes: 18, lessons: [L(5, "Weight on top: a storm slab", 3, true, true), L(6, "Steepness", 3, false, true), L(7, "You are the trigger", 4, false, true), L(8, "Cracks that spread", 6, true, true)] },
   { title: "Wind, sun and warmth", minutes: 12, lessons: [L(9, "The wind moves the snow", 4, true, true), L(10, "Which way a slope faces", 3, false, true), L(11, "Warm-ups and rain", 3, false, true)] },
   { title: "From the snow to the field", minutes: 11, lessons: [L(12, "Avalanche problems", 4, false, true), L(13, "Red flags", 3, true, true), L(14, "Before you go", 2, true, true)] },

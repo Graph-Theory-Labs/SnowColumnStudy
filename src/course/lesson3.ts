@@ -179,7 +179,7 @@ function leftWords(key: Key, t: Tried): string {
   const toGround = !!f0 && g.depthCm / 100 - g.facets[g.facets.length - 1].bottom < 0.02;
   if (key === "cold") {
     if (!g.facetsCm) return "<b>No facets yet.</b> The snow is still settled snow.";
-    return `<b>Facets.</b> ${cmq(g.facetsCm)} of the ${cmq(g.depthCm)} of snow has turned to facets${toGround && f0.top > 0.01 ? `, from the ground up to ${lenM(f0.top)} below the surface` : ""}: sugary, angular grains that bond poorly. In thin snow the cold surface lies close to the warmer ground, and water vapour moving from warm to cold rebuilds the grains with square edges.`;
+    return `<b>Facets.</b> ${cmq(g.facetsCm)} of the ${cmq(g.depthCm)} of snow has turned to facets${toGround && f0.top > 0.01 ? `, from the ground up to ${lenM(f0.top)} below the surface` : ""}: sugary, angular grains that bond poorly. In thin snow the cold surface lies close to the warmer ground, and water vapor moving from warm to cold rebuilds the grains with square edges.`;
   }
   if (key === "calm") {
     const grew = t.nightly.filter((v) => v > 0.05);

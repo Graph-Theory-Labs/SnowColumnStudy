@@ -1,8 +1,8 @@
-// Terrain round each site: height textures from terrain/bake_terrain.py, each with a pyramid of maxima for the ray
+// Terrain around each site: height textures from terrain/bake_terrain.py, each with a pyramid of maxima for the ray
 // trace in scene.wgsl. Tree crowns are added to the heights.
 //
 // The first view needs only the site's own 10 m square (about 0.3 MB). Mount Rainier at 20 m, the terrain beyond at
-// 180 m and the full forest (3.6 MB) load afterwards. Until then stand-ins are bound and the trace stops at the
+// 180 m and the full forest (3.6 MB) load afterward. Until then stand-ins are bound and the trace stops at the
 // square.
 
 import { loader, type PartKey } from "./loading";
@@ -51,7 +51,7 @@ export function terrainInfo(): Promise<TerrainInfo> {
   return (infoP ??= loader.json<TerrainInfo>(BASE + "terrain.json", "cases"));
 }
 
-/** Start downloading the first view's terrain: the ground and forest round a site. */
+/** Start downloading the first view's terrain: the ground and forest around a site. */
 export function prefetchSite(id: string): Promise<unknown> {
   const ground = loader.prefetch(`${BASE}near-${id}.bin.gz`, "ground");
   const forest = terrainInfo().then((info) => loader.prefetch(BASE + info.near.sites[id].forest.file, "ground"));
@@ -68,7 +68,7 @@ export function prefetchMountain() {
 }
 
 /** Decode heights (m) from bake_terrain.py's planar coding: steps above `base`, each stored as its difference from a
- * plane through its west, north and north-west neighbours, zigzag-encoded (0, 1, 2, 3 for 0, -1, 1, -2) and split
+ * plane through its west, north and northwest neighbors, zigzag-encoded (0, 1, 2, 3 for 0, -1, 1, -2) and split
  * into byte planes. */
 export function decodePlanar(bytes: Uint8Array, nx: number, ny: number, g: { step: number; base: number; planes: number }): Float32Array {
   const n = nx * ny;
@@ -211,7 +211,7 @@ export class Terrain {
     this.overview = this.overviewMax = this.far = this.farMax = blank;
   }
 
-  /** The forest round a site, unless the full forest has loaded. */
+  /** The forest around a site, unless the full forest has loaded. */
   private async forestFor(id: string): Promise<void> {
     if (this.forestAll || this.forestIn.has(id)) return;
     const f = this.info.near.sites[id].forest;
@@ -277,7 +277,7 @@ export class Terrain {
     return [bl(this.cover) / 255, (bl(this.treeH) / 255) * 50];
   }
 
-  /** The 10 m square round a case's site, loaded once. */
+  /** The 10 m square around a case's site, loaded once. */
   nearFor(id: string): Promise<NearTextures> {
     let p = this.near.get(id);
     if (!p) {

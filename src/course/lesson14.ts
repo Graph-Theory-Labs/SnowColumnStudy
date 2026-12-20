@@ -1,12 +1,12 @@
-// Lesson 14: before you go. Four habits, and links to avalanche centres and courses. No experiment.
+// Lesson 14: before you go. Four habits, and links to avalanche centers and courses. No experiment.
 import type { Lesson } from "./course";
 import { finishNav } from "./finish";
 
 const BACK = { yaw: 18, pitch: 6, dist: 3.6 };
 
 const HABITS: [string, string][] = [
-  ["Read the forecast", `Every day you go, for where you're going: its danger rating and its avalanche problems (lesson 12). In the US, <a href="https://avalanche.org/" target="_blank" rel="noopener">avalanche.org</a> links every forecast centre; in Canada, <a href="https://avalanche.ca/" target="_blank" rel="noopener">avalanche.ca</a>.`],
-  ["Carry the rescue gear, and practise with it", "A transceiver worn on you and switched to send, a probe and a shovel: everyone in the group, practised often so you're quick with them."],
+  ["Read the forecast", `Every day you go, for where you're going: its danger rating and its avalanche problems (lesson 12). In the US, <a href="https://avalanche.org/" target="_blank" rel="noopener">avalanche.org</a> links every forecast center; in Canada, <a href="https://avalanche.ca/" target="_blank" rel="noopener">avalanche.ca</a>.`],
+  ["Carry the rescue gear, and practice with it", "A transceiver worn on you and switched to send, a probe and a shovel: everyone in the group, practiced often so you're quick with them."],
   ["Take a course with field days", `Rescue practice, snow pits and travel in avalanche terrain are learned in person. The <a href="https://www.americanavalancheassociation.org/" target="_blank" rel="noopener">American Avalanche Association</a> lists courses.`],
   ["Read the terrain, and the day", "How steep it is, and what's above and below you (lessons 6 and 8). The red flags (lesson 13). And the weather of the last few days, which made the snow you're on."],
 ];

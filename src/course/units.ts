@@ -1,6 +1,6 @@
 // Metric or US units. Each quantity is a span holding both versions, so switching rewrites the text in place
 // (applyUnits); only drawings with a scale are redrawn. The choice is saved. Browsers set to US English start in US
-// units. ?units=us or ?units=metric sets it for one visit. Crystal sizes stay in millimetres, as in US forecasts.
+// units. ?units=us or ?units=metric sets it for one visit. Crystal sizes stay in millimeters, as in US forecasts.
 export type Units = "metric" | "us";
 
 const KEY = "snowcourse.units";
@@ -64,9 +64,9 @@ export const PCF_PER_KGM3 = 0.0624280; // lb/ft³ per kg/m³
 
 /** Snow length from cm: "13 cm" / "5 in" (tenths of an inch under 4). */
 export const cmq = (cm: number) => both(`${nf(Math.round(cm))} cm`, `${tenth(cm * IN_PER_CM, 3.95)} in`);
-/** The same, given in metres. */
+/** The same, given in meters. */
 export const lenM = (m: number) => cmq(m * 100);
-/** A distance in metres: "15 m" / "49 ft". */
+/** A distance in meters: "15 m" / "49 ft". */
 export const distq = (m: number) => both(`${nf(m, m < 10 && m !== Math.round(m) ? 1 : 0)} m`, `${nf(Math.round(m * FT_PER_M))} ft`);
 /** Weight on top, kg/m²: "107 kg/m²" / "22 lb/ft²". */
 export const loadq = (v: number) => both(`${nf(Math.round(v))} kg/m²`, `${tenth(v * PSF_PER_KGM2, 9.95)} lb/ft²`);

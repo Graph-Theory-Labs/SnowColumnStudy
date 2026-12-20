@@ -19,9 +19,9 @@ export interface Term {
 
 export const TERMS: Term[] = [
   { term: "Aspect", forms: ["aspects?"], taught: 10, lessons: [9, 10, 12, FINAL],
-    def: "The way a slope faces: a slope facing north has a north aspect. Forecasts split aspects into eight (north, north-east, east and so on round) and mark where each avalanche problem is." },
+    def: "The way a slope faces: a slope facing north has a north aspect. Forecasts split aspects into eight (north, northeast, east and so on) and mark where each avalanche problem is." },
   { term: "Avalanche forecast", forms: ["avalanche forecasts?", "forecasts?"], taught: 12, lessons: [10, 12, 14, FINAL],
-    def: "An avalanche centre's report on the avalanche conditions in its region: a danger rating, and the avalanche problems behind it. Read it every day you go." },
+    def: "An avalanche center's report on the avalanche conditions in its region: a danger rating, and the avalanche problems behind it. Read it every day you go." },
   { term: "Avalanche problem", forms: ["avalanche problems?"], taught: 12, lessons: [10, 12, 14, FINAL],
     def: "What a forecast expects: the kind of avalanche (a storm slab, a wind slab, a wet slab and so on), where it is in the terrain, how likely a person is to set it off, and how big it would be." },
   { term: "Avalanche terrain", forms: ["avalanche terrain"], taught: 6, lessons: [6, 14],
@@ -105,7 +105,7 @@ export const TERMS: Term[] = [
   { term: "Surface hoar", forms: ["surface hoar"], taught: 3, lessons: [3, 10],
     def: "Feathery frost that grows on the snow surface on clear, calm nights when the air is humid. Wind, sun or rain destroy it easily, but once buried it's a fragile persistent weak layer, often in patches." },
   { term: "Transceiver, probe and shovel", forms: ["transceivers?", "beacons?"], taught: 14, lessons: [14],
-    def: "The rescue gear everyone in the group carries: a transceiver (a beacon) worn on you and switched to send, so the others can find you under the snow, a probe and a shovel. Practise with them often." },
+    def: "The rescue gear everyone in the group carries: a transceiver (a beacon) worn on you and switched to send, so the others can find you under the snow, a probe and a shovel. Practice with them often." },
   { term: "Treeline", forms: ["treeline"], taught: 12, lessons: [12, FINAL],
     def: "Where the trees stop as you climb. Forecasts often split the mountain into three bands: above, near and below treeline." },
   { term: "Trigger", forms: ["triggers?", "triggered", "triggering"], taught: 7, lessons: [1, 7, 8, 14],

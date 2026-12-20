@@ -19,7 +19,7 @@ The study's column rates whether a layer holds its load but has no rule for a cr
    surface hoar) and 37 for storm snow (van Herwijnen and Heierli 2009; van Herwijnen and others 2016). Below that
    the layer collapses with a whumpf and nothing slides. A crack started on gentle ground can still run into a
    steeper slope and release it.
-4. **Slab drop** (``COLLAPSE_M``): a few millimetres. Measured: 0.4 to 31 mm, median 3.6 (van Herwijnen and others
+4. **Slab drop** (``COLLAPSE_M``): a few millimeters. Measured: 0.4 to 31 mm, median 3.6 (van Herwijnen and others
    2016); facets 5 to 8 mm and surface hoar 3 to 7 mm (van Herwijnen and others 2010).
 
 The model doesn't carry grain size, so F_wl uses a typical size for each kind (``GRAIN_M``).

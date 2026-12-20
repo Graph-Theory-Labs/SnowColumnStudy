@@ -6,7 +6,7 @@ import { ask, cm, field, fmt, startNav } from "./ui";
 import { lenM, distq, lineq } from "./units";
 
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
-const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away round the pit
+const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away around the pit
 const BELOW_M = 15; // REMOTE_M in main.ts
 
 interface Weak {

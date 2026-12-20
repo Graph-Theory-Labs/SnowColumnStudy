@@ -14,7 +14,7 @@ const TURN = 1950;
 const BACK = { yaw: 14, pitch: 8, dist: 3.0 };
 /** ms to wait for a slope before offering another try. */
 const LONG = 20000;
-const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away round the pit
+const WATCH = { yaw: 30, pitch: 16, dist: 7.5 }; // further off: the slab breaks away around the pit
 
 type Problem = "wind" | "persistent";
 type Pick = Problem | "neither";
@@ -38,7 +38,7 @@ const SLOPES: Slope[] = [
 /** The forecast's two problems. Rose bands: 0 below treeline, 1 near, 2 above; aspects clockwise from north. */
 const PROBLEMS: { key: Problem; name: string; how: string; where: string; on: (band: number, i: number) => boolean; words: (days: number) => string }[] = [
   {
-    key: "wind", name: "Wind slab", how: "Likely · small to large", where: "north-east to south-east",
+    key: "wind", name: "Wind slab", how: "Likely · small to large", where: "northeast to southeast",
     on: (band, i) => band >= 1 && i >= 1 && i <= 3,
     words: () => "Fresh slabs of wind-drifted snow in the lee of the west wind, thickest below ridges and in gullies.",
   },
@@ -50,9 +50,9 @@ const PROBLEMS: { key: Problem; name: string; how: string; where: string; on: (b
 ];
 
 const DIRS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-const NAMES = ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"];
+const NAMES = ["north", "northeast", "east", "southeast", "south", "southwest", "west", "northwest"];
 
-/** A forecast rose: aspects round the circle, above treeline outermost. */
+/** A forecast rose: aspects around the circle, above treeline outermost. */
 function rose(p: (typeof PROBLEMS)[number]): string {
   const cx = 86;
   const cy = 86;
@@ -350,7 +350,7 @@ export const finalChallenge: Lesson = {
           <div class="c-fcast">
             <div class="c-fhead"><b>Practice forecast</b><span class="c-made">Made up</span></div>
             ${PROBLEMS.map((p) => `<div class="c-prob">${rose(p)}<div><b>${p.name}</b><small>${p.how} · ${p.where}</small><p>${p.words(days)}</p></div></div>`).join("")}
-            <p class="c-hint" style="margin:6px 0 0">Each rose: the way slopes face round the outside; the outer ring above treeline, then near, then below.</p>
+            <p class="c-hint" style="margin:6px 0 0">Each rose: the way slopes face around the outside; the outer ring above treeline, then near, then below.</p>
           </div>
           <p>On each slope: which of these problems live there, and what a skier's turn would do. Then the test.</p>
           ${startNav()}`);

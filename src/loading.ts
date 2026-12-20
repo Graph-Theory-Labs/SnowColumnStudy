@@ -3,7 +3,7 @@
 //
 // Downloads go through `loader.bytes` or `loader.json`, which count bytes as they arrive (before inflating), so
 // everything the first view needs can start at once. Parts marked `background` (Mount Rainier and the far terrain)
-// are listed but left out of the bar and the time left; `progress` reports them afterwards.
+// are listed but left out of the bar and the time left; `progress` reports them afterward.
 
 export type PartKey = "page" | "gpu" | "cases" | "run" | "ground" | "land" | "forest" | "live" | "programs" | "model" | "build" | "view";
 
@@ -27,8 +27,8 @@ const ROWS: [PartKey, string, boolean][] = [
   ["gpu", "Your graphics card", false],
   ["cases", "The cases and the report card", true],
   ["run", "My snow model's run", true],
-  ["ground", "The ground and the forest round the site", true],
-  ["land", "Mount Rainier and the land round it (fills in after)", true],
+  ["ground", "The ground and the forest around the site", true],
+  ["land", "Mount Rainier and the land around it (fills in after)", true],
   ["forest", "The forest", true],
   ["live", "The weather and the snow on 1 October", true],
   ["programs", "Compiling the graphics programs", false],

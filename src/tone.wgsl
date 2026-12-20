@@ -61,7 +61,7 @@ fn fsTone(i: FullOut) -> @location(0) vec4f {
     let b = toneAt(uv - along * 0.75);
     c = mix(cM, 0.5 * (a + b), 0.55);
   }
-  // a lens's gentle fall-off towards the corners, and a little grain
+  // a lens's gentle fall-off toward the corners, and a little grain
   let v = uv - 0.5;
   c *= 1.0 - 0.28 * smoothstep(0.25, 0.85, length(v * vec2f(1.0, 0.8)));
   let n = fract(sin(dot(i.pos.xy, vec2f(12.9898, 78.233))) * 43758.5453) - 0.5;
