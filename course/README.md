@@ -134,7 +134,7 @@ entries listed in [`sources.md`](sources.md).
 
 ## Status
 
-- All fourteen lessons and the final challenge are built, and they're hosted unlisted with the
+- All fourteen lessons and the final challenge are built, and they're hosted with the
   page.
 - Lesson 15, which moves to a real slope, is planned but not built.
 - Three other pieces aren't built yet: the before-and-after questions, the

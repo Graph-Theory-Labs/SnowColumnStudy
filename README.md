@@ -6,7 +6,7 @@ layer fails and watch the slab slide, and you can see how the model scores again
 measurements. The page opens on a beginner course, *Why snow slides*, that runs on the same
 engine.
 
-- **Live:** https://graphtheorylabs.com/snowcolumn/ (unlisted, with a `noindex` tag)
+- **Live:** https://graphtheorylabs.com/snowcolumn/
 - **Browser:** needs WebGPU. There is no fallback renderer.
 - **Part of:** a larger avalanche study, which isn't in this repository. The page builds and
   runs without it. Only the scripts that rebuild the data need it.
@@ -162,7 +162,7 @@ npx playwright install chromium
 | `node checks/loading.mjs <out>` | The loading screen at full speed and on throttled connections, including failed downloads |
 | `node checks/stability.mjs [out] [dist\|url]` | Case-switch races, a lost GPU device, a GPU process crash, and oversized canvases |
 | `node checks/learn.mjs [url]` | Walks through the whole course, on desktop and phone |
-| `node checks/site.mjs [url]` | The hosted copy: both addresses, headers, the `noindex` tag, credits, and a live run |
+| `node checks/site.mjs [url]` | The hosted copy: both addresses, headers, no robots tag, credits, and a live run |
 
 These scripts are tools for looking at the page, not pass/fail checks:
 
@@ -202,12 +202,11 @@ Any of these, apart from `?learn`, opens the snow lab instead of the course.
 npm run build:site
 ```
 
-`npm run build:site` runs `site.sh`. It builds, then copies `dist/` to `site/` and makes three
+`npm run build:site` runs `site.sh`. It builds, then copies `dist/` to `site/` and makes two
 changes:
 
 - adds `<base href="/snowcolumn/">`, so the page also works at `/snowcolumn` without the slash
 - drops the source map
-- fails if the `noindex, nofollow` tag is missing
 
 The output is all static files. Hosting and deploys are not part of this repository. After a
 deploy, check the live page:

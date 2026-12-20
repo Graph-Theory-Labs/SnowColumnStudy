@@ -1,5 +1,5 @@
 // The hosted page, with and without its trailing slash: no failed requests, CSP reports or page errors; the <base>
-// and noindex tags; file headers; the data credits; the far terrain; and a live run.
+// tag, and no robots tag; file headers; the data credits; the far terrain; and a live run.
 //   node checks/site.mjs [url] [out-dir]
 
 import { mkdirSync } from "node:fs";
@@ -68,7 +68,7 @@ for (const addr of [base, base.replace(/\/$/, "")]) {
   console.log(`${addr}: HTTP ${res.status()}, adapter ${info.adapter}, robots "${info.robots}", base ${info.baseURI}, title "${info.title}"`);
   console.log(`  Mount Rainier and the land around the block: ${m.error ? `FAILED (${m.error})` : `in${m.late ? ", came late" : ""}`}`);
   if (info.adapter !== "nvidia") fail(`adapter is ${info.adapter}, not the 3090`);
-  if (info.robots !== "noindex, nofollow") fail(`the robots tag is "${info.robots}", not "noindex, nofollow"`);
+  if (info.robots) fail(`the page has a robots tag: "${info.robots}"`);
   if (onSite && !info.baseURI.endsWith("/snowcolumn/")) fail(`base is ${info.baseURI}`);
   if (m.error) fail(`the mountain didn't load: ${m.error}`);
   if (/test only|private test|test page/i.test(info.text)) fail("the page calls itself a test page");
